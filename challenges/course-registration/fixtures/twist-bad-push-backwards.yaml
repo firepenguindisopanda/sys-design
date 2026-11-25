@@ -1,0 +1,41 @@
+description: >-
+  SSE drawn from the students to the API instead of from the API to the students. A
+  server can't be pushed to by its clients, so nothing reaches the waiting students and
+  they go on polling.
+stage: twist
+design:
+  nodes:
+    - { id: phone, kind: mobile, label: Student phone }
+    - { id: laptop, kind: desktop, label: Student laptop }
+    - { id: lb, kind: load_balancer }
+    - { id: api-1, kind: paas, label: Registration API 1 }
+    - { id: api-2, kind: paas, label: Registration API 2 }
+    - { id: cache, kind: cache, label: Section cache, config: { memoryGb: 8 } }
+    - { id: db, kind: database, label: Registration DB, config: { replicas: 2 } }
+    - { id: claims, kind: message_queue, label: Seat claims }
+    - { id: allocator, kind: task_worker, label: Seat allocator }
+  edges:
+    - phone -> lb : http
+    - laptop -> lb : http
+    - lb -> api-1 : http
+    - lb -> api-2 : http
+    - api-1 -> cache : db
+    - api-2 -> cache : db
+    - api-1 -> db : db
+    - api-2 -> db : db
+    - api-1 -> claims : http
+    - api-2 -> claims : http
+    - claims -> allocator : http
+    - allocator -> db : db
+    - phone -> api-1 : sse
+    - phone -> api-2 : sse
+    - laptop -> api-1 : sse
+    - laptop -> api-2 : sse
+  placements:
+    browse-sections: api-1
+    view-timetable: api-1
+    enrol: api-2
+    enrol-result: api-2
+expect:
+  fails: [nfr-throughput]
+  warns: [topo-sse-dir-phone->api-1, topo-sse-dir-phone->api-2, topo-sse-dir-laptop->api-1, topo-sse-dir-laptop->api-2]

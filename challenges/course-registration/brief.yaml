@@ -103,3 +103,29 @@ reflection:
   - Two claims for the last seat reach the seat allocator back to back. What must it do so that only one succeeds, even if you later run two allocators?
   - With a queue, a student waits a few seconds to learn whether they got the seat. What do they see in the meantime, and how do they find out?
   - The cached section list says 3 seats left for a section that has just filled. Is that acceptable, and where is the real count checked?
+
+twist:
+  title: Tell me when I'm in
+  summary: >-
+    On the first morning, students who had tried to enrol kept refreshing their
+    timetable to see whether they had the seat, and at 8:00 those refreshes outnumbered
+    everything else. The registrar wants each student told the moment the seat
+    allocator decides, without refreshing. A student waiting for an answer keeps the
+    page open; left to poll, each one asks every few seconds.
+  functionalRequirements:
+    - id: enrol-result
+      text: A student who asked for a seat is told whether they got it as soon as the seat allocator decides.
+      feature:
+        name: Enrolment result
+        description: Tell the waiting student whether the allocator gave them the seat.
+        resources: { memoryGb: 0.5, vcpus: 0.5, storageGb: 0.5 }
+        targetRpm: 240
+        computeMsPerRequest: 5
+        pollingRpm: 2400
+  load:
+    features:
+      # One student's latest enrolment result, by key.
+      enrol-result: { writeShare: 0, dbMs: 2 }
+  reflection:
+    - The allocator decides in a worker, but the student's open connection is to an API instance. How does the decision reach the right instance?
+    - A student closes the laptop while waiting and opens it ten minutes later. How do they find out whether they got the seat?

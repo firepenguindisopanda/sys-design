@@ -166,13 +166,54 @@ server):
 - importing `twist-good` into stage 2 passed all 14 checks: "Stage 2 passed";
 - no console errors.
 
-## Task 7: Pilot, `course-registration` ("Tell me when I'm in")
+## Task 7: Pilot, `course-registration` ("Tell me when I'm in") (done 2026-11-25)
 
-- [ ] Probe first: a new requirement with a high `pollingRpm` fails `good.yaml` on
-  throughput, and SSE from compute to the clients passes.
-- [ ] The `twist` block, fixtures and load, as in T6.
+- [x] Probe first. New requirement `enrol-result` (Enrolment result): `targetRpm` 240,
+  `pollingRpm` 2,400, 5 ms of compute. Polled, it raises demand to 4,000 req/min against
+  the design's 2,369. Pushed over SSE from both instances, demand is 1,840 and the
+  target stays at 1,850.
+- [x] The `twist` block has:
+  - the new requirement;
+  - `load` for it (`writeShare: 0, dbMs: 2`);
+  - two reflection questions (how the worker's decision reaches the instance holding
+    the stream, and a student who closes the laptop while waiting).
+  
+  It has no budget change, since SSE costs nothing extra in the engine. It has no rule:
+  the engine already sees polling, through throughput.
+- [x] Fixtures:
+  - `twist-good`: SSE from both instances to both clients, `enrol-result` on `api-2`. 31
+    ms, 2,369 rpm, $275/mo.
+  - `twist-bad-polling`: fails throughput.
+  - `twist-bad-more-instances`: four instances. Still 2,369 rpm, so it fails throughput,
+    and it fails cost ($373).
+  - `twist-bad-push-backwards`: SSE drawn from the clients. Fails throughput, with four
+    `topo-sse-dir` warnings.
+  - `good.yaml` against the twist fails placement and throughput.
+- [x] Load (`LOADSIM_PROBE`, 100,000 requests over 1,200 s, spike):
+  - `twist-good`: p50 55 ms and p95 81 ms, all served;
+  - `twist-bad-polling`: the same as `twist-good`;
+  - `good` against the twist: 13,043 failed, because Enrolment result is unplaced.
 
-**Verify:** as in T6. One commit.
+**Finding: the load model doesn't simulate polling yet.** Its note says "its polling
+isn't simulated yet". So the load page can't show the polling design struggling, as G
+asks, and only the engine catches it. Simulating polling is a load-model change, which is
+out of scope here; it belongs with the load-model follow-ups.
+
+**Found in passing (engine, not changed):** with a feature unplaced, throughput fails even
+when capacity is above the target. The detail then reads "2369 req/min vs ≥ 1850", which
+looks like a pass. The link shortener shows the same ("1660 vs ≥ 1300").
+
+**Result:**
+- `npm test`: 2,062 passed, 32 skipped.
+- `tsc`, lint and build are clean.
+- Both probes for stage 1 are identical to before T6; only rows are added.
+- Browser (dev server):
+  - `good` passed stage 1 and offered "Tell me when I'm in";
+  - after taking the change, Stage 2 of 2 showed;
+  - `twist-bad-polling` failed throughput with the "they poll" note;
+  - `twist-good` passed: "Stage 2 passed".
+- The console showed only HMR WebSocket errors from the tab's first load, which failed
+  while the dev server was starting.
 
 ## Task 8: Docs and checks
 
