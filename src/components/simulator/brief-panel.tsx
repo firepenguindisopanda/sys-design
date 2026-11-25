@@ -12,10 +12,25 @@ export function BriefPanel({ brief }: { brief: Brief }) {
         <h2 className="font-[family-name:var(--font-display)] text-sm font-semibold tracking-tight text-slate-900">
           {brief.title}
         </h2>
-        <p className="mt-0.5 text-[11px] leading-snug text-slate-500">{brief.tagline}</p>
+        <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+          {brief.tagline}
+          {brief.stage && <span className="font-medium text-violet-800"> · Stage 2 of 2</span>}
+        </p>
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto p-3">
+        {/* A twist's stage 2 leads with the change (SPEC-brief-twist.md, E). Stage 1 says
+            nothing about the twist, so it can't be planned for. */}
+        {brief.stage && (
+          <section className="space-y-1.5 rounded-md border border-violet-200 bg-violet-50 p-2.5">
+            <div className="text-[10px] font-semibold tracking-wider text-violet-800 uppercase">
+              What changed
+            </div>
+            <p className="text-xs font-semibold text-slate-900">{brief.stage.title}</p>
+            <p className="text-xs leading-relaxed text-slate-700">{brief.stage.summary}</p>
+          </section>
+        )}
+
         <section className="space-y-1.5">
           <div className={SECTION_LABEL}>Scenario</div>
           <p className="text-xs leading-relaxed text-slate-700">{brief.summary}</p>

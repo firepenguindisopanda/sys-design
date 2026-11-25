@@ -32,8 +32,15 @@ export function DesignIo({ briefs }: { briefs: Brief[] }) {
   };
 
   const onFile = async (file: File) => {
-    const current = useSimulatorStore.getState().challenge?.id ?? null;
-    const result = importDesignFile(await file.text(), file.name, briefs, current);
+    const challenge = useSimulatorStore.getState().challenge;
+    // A fixture-style file goes into the current challenge at its current stage.
+    const result = importDesignFile(
+      await file.text(),
+      file.name,
+      briefs,
+      challenge?.id ?? null,
+      challenge?.stage ? "twist" : null,
+    );
     if ("error" in result) {
       setError(result.error);
       return;

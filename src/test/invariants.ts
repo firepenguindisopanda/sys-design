@@ -1,5 +1,6 @@
 import type { Edge } from "@xyflow/react";
 import { exportDesignFile, importDesignFile } from "@/lib/challenges/design-file";
+import { baseBrief } from "@/lib/challenges/twist";
 import type { Brief } from "@/lib/challenges/types";
 import { simulateLoad } from "@/lib/loadsim/model";
 import { canSwitchOff } from "@/lib/loadsim/outages";
@@ -280,7 +281,7 @@ function checkRoundTrip(
   if ("threw" in file) return [{ id: "R1", text: `export threw: ${file.threw}` }];
   if ("error" in file.ok) return [{ id: "R1", text: `export refused: ${file.ok.error}` }];
 
-  const back = importDesignFile(file.ok.text, file.ok.fileName, brief ? [brief] : [], brief?.id ?? null);
+  const back = importDesignFile(file.ok.text, file.ok.fileName, brief ? [baseBrief(brief)] : [], brief?.id ?? null);
   if ("error" in back) return [{ id: "R1", text: `re-import refused: ${back.error}` }];
   const loaded = back.loaded;
 

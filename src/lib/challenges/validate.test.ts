@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- these tests mutate raw, untyped parsed YAML */
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { rawTestTwist, TEST_TWIST } from "@/test/twist-brief";
+import type { Brief } from "./types";
 import { validateBrief, validateDesignFile, validateFixture } from "./validate";
 
 const FILE = "challenges/test/brief.yaml";
@@ -544,5 +546,203 @@ describe("validateBrief: load block", () => {
     ["an unknown field", (b: Record<string, any>) => (b.load = { rate: 5 }), "load"],
   ])("rejects %s with its path", (_, mutate, path) => {
     expect(briefError(mutate)).toMatch(new RegExp(`^${FILE.replace(/\./g, "\.")}: ${path.replace(/\./g, "\.")}[:.]`));
+  });
+});
+
+describe("validateBrief: twist (SPEC-brief-twist.md, A)", () => {
+  const re = (path: string) =>
+    new RegExp(`^${FILE.replace(/\./g, "\\.")}: ${path.replace(/[.[\]]/g, "\\$&")}[:.]`);
+  const withTwist = (b: Record<string, any>) => {
+    b.twist = rawTestTwist();
+    return b;
+  };
+
+  it("reads a twist, filling defaults like the brief's own", () => {
+    const b = withTwist(rawBrief());
+    delete b.twist.functionalRequirements[0].feature.description;
+    const brief = validateBrief(b, FILE);
+    expect(brief.twist).toMatchObject({
+      title: TEST_TWIST.title,
+      summary: TEST_TWIST.summary,
+      outOfScope: TEST_TWIST.outOfScope,
+      features: { redirect: { backgroundWorkMs: 40 } },
+      nfr: { maxMonthlyCostUsd: 320 },
+      reflection: TEST_TWIST.reflection,
+      load: TEST_TWIST.load,
+    });
+    expect(brief.twist!.functionalRequirements![0].feature.description).toBe("");
+    expect(brief.twist!.rules![0]).toMatchObject({
+      type: "edge",
+      from: ["compute"],
+      to: ["message_queue"],
+      protocols: null,
+    });
+  });
+
+  it("needs only a title and a summary", () => {
+    const b = rawBrief();
+    b.twist = { title: "T", summary: "S" };
+    expect(validateBrief(b, FILE).twist).toEqual({ title: "T", summary: "S" });
+  });
+
+  it("leaves a brief without one as it was", () => {
+    expect(validateBrief(rawBrief(), FILE)).not.toHaveProperty("twist");
+  });
+
+  it.each([
+    ["an unknown field", (b: Record<string, any>) => (b.twist.colour = "red"), "twist.colour"],
+    ["a missing title", (b: Record<string, any>) => delete b.twist.title, "twist.title"],
+    ["a missing summary", (b: Record<string, any>) => delete b.twist.summary, "twist.summary"],
+    [
+      "an unknown requirement in features",
+      (b: Record<string, any>) => (b.twist.features = { nope: { targetRpm: 5 } }),
+      "twist.features.nope",
+    ],
+    [
+      "an unknown feature field",
+      (b: Record<string, any>) => (b.twist.features.redirect = { speed: 2 }),
+      "twist.features.redirect.speed",
+    ],
+    [
+      "a bad feature value",
+      (b: Record<string, any>) => (b.twist.features.redirect = { backgroundWorkMs: 0 }),
+      "twist.features.redirect.backgroundWorkMs",
+    ],
+    ["an unknown target", (b: Record<string, any>) => (b.twist.nfr = { maxLatency: 50 }), "twist.nfr.maxLatency"],
+    [
+      "a bad new requirement",
+      (b: Record<string, any>) => delete b.twist.functionalRequirements[0].text,
+      "twist.functionalRequirements[0].text",
+    ],
+    ["a bad rule", (b: Record<string, any>) => (b.twist.rules[0].to = "databse"), "twist.rules[0].to"],
+    [
+      "an unknown requirement in the load",
+      (b: Record<string, any>) => (b.twist.load = { features: { nope: { dbMs: 2 } } }),
+      "twist.load.features.nope",
+    ],
+    [
+      "slowMs on a feature that still has no slow work",
+      (b: Record<string, any>) => (b.twist.load = { features: { "create-link": { slowMs: 200 } } }),
+      "twist.load.features.create-link.slowMs",
+    ],
+  ])("refuses %s with its path", (_, mutate, path) => {
+    expect(briefError((b) => mutate(withTwist(b)))).toMatch(re(path));
+  });
+
+  it("refuses new requirement or rule ids that clash with the brief's", () => {
+    expect(briefError((b) => (withTwist(b).twist.functionalRequirements[0].id = "redirect"))).toMatch(
+      /twist\.functionalRequirements\[0\].*duplicate requirement id "redirect"/,
+    );
+    expect(briefError((b) => (withTwist(b).twist.rules[0].id = "db-replicas"))).toMatch(
+      /twist\.rules\[0\].*duplicate rule id "db-replicas"/,
+    );
+  });
+
+  it("lets the twist's load use slow work the twist adds, and its new requirements", () => {
+    const b = withTwist(rawBrief());
+    b.twist.load = { features: { redirect: { slowMs: 200 }, "view-clicks": { dbMs: 4 } } };
+    expect(validateBrief(b, FILE).twist!.load).toEqual(b.twist.load);
+  });
+});
+
+describe("validateFixture: stage (SPEC-brief-twist.md, G)", () => {
+  const twisted = () => validateBrief({ ...rawBrief(), twist: rawTestTwist() }, FILE);
+
+  it("reads a twist fixture against the stage-2 brief", () => {
+    const f = rawFixture();
+    f.stage = "twist";
+    f.design.placements["view-clicks"] = "api";
+    f.expect = { fails: ["click-queue"] };
+    const fixture = validateFixture(f, twisted(), FIXTURE_FILE, "twist-good");
+    expect(fixture.stage).toBe("twist");
+    expect(fixture.design.placements["view-clicks"]).toBe("api");
+  });
+
+  it("checks a stage-1 fixture against the stage-1 brief", () => {
+    const f = rawFixture();
+    f.design.placements["view-clicks"] = "api";
+    expect(() => validateFixture(f, twisted(), FIXTURE_FILE, "good")).toThrow(/view-clicks/);
+    const g = rawFixture();
+    g.expect = { fails: ["click-queue"] };
+    expect(() => validateFixture(g, twisted(), FIXTURE_FILE, "good")).toThrow(/click-queue/);
+  });
+
+  it("refuses stage: twist for a brief without a twist, and any other stage", () => {
+    expect(fixtureError((f) => (f.stage = "twist"))).toMatch(
+      /^challenges\/test\/fixtures\/good\.yaml: stage: .*no twist/,
+    );
+    const f = rawFixture();
+    f.stage = "two";
+    expect(() => validateFixture(f, twisted(), FIXTURE_FILE, "good")).toThrow(/stage: expected "twist"/);
+  });
+});
+
+describe("validateDesignFile: stage (SPEC-brief-twist.md, F)", () => {
+  const plain = validateBrief(rawBrief(), FILE);
+  let base: Brief;
+  beforeAll(() => {
+    base = validateBrief({ ...rawBrief(), twist: rawTestTwist() }, FILE);
+  });
+  const DESIGN_FILE = "my-design.yaml";
+
+  function read(
+    raw: Record<string, any>,
+    briefs: Brief[],
+    current: string | null = null,
+    stage: "twist" | null = null,
+  ) {
+    return validateDesignFile(raw, briefs, current, DESIGN_FILE, stage);
+  }
+
+  function readError(...args: Parameters<typeof read>): string {
+    try {
+      read(...args);
+    } catch (e) {
+      return (e as Error).message;
+    }
+    throw new Error("expected validateDesignFile to throw");
+  }
+
+  it("opens a challenge file with stage: twist in stage 2", () => {
+    const design = {
+      ...rawFixture().design,
+      placements: { "create-link": "api", "view-clicks": "api" },
+    };
+    const file = read({ challenge: "link-shortener", stage: "twist", design }, [base]);
+    expect(file.brief!.stage?.title).toBe(TEST_TWIST.title);
+    expect(file.brief!.stage?.base).toBe(base);
+    expect(file.functionalRequirements.map((fr) => fr.id)).toContain("view-clicks");
+    expect(file.nfr.maxMonthlyCostUsd).toBe(320);
+  });
+
+  it("opens a challenge file without a stage in stage 1", () => {
+    expect(read({ challenge: "link-shortener", design: rawFixture().design }, [base]).brief).toBe(base);
+  });
+
+  it("refuses stage: twist for a brief without one, in the sandbox, and any other stage", () => {
+    expect(
+      readError({ challenge: "link-shortener", stage: "twist", design: rawFixture().design }, [plain]),
+    ).toMatch(/^my-design\.yaml: stage: .*no twist/);
+    const b = rawBrief();
+    expect(
+      readError(
+        { functionalRequirements: b.functionalRequirements, nfr: b.nfr, stage: "twist", design: rawFixture().design },
+        [base],
+      ),
+    ).toMatch(/^my-design\.yaml: stage: /);
+    expect(
+      readError({ challenge: "link-shortener", stage: 2, design: rawFixture().design }, [base]),
+    ).toMatch(/^my-design\.yaml: stage: expected "twist"/);
+  });
+
+  it("loads a fixture into the current stage", () => {
+    expect(read(rawFixture(), [base], "link-shortener", null).brief).toBe(base);
+    expect(read(rawFixture(), [base], "link-shortener", "twist").brief!.stage?.base).toBe(base);
+  });
+
+  it("moves to stage 2 for a fixture marked stage: twist", () => {
+    const f = rawFixture();
+    f.stage = "twist";
+    expect(read(f, [base], "link-shortener", null).brief!.stage?.base).toBe(base);
   });
 });

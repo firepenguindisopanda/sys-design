@@ -4,6 +4,7 @@ import { layoutByRole } from "@/lib/layout";
 import type { SimNode } from "@/lib/store";
 import type { FeatureBlock, FunctionalRequirement, NonFunctionalRequirements } from "@/lib/types";
 import { buildCompactDesign, compactDesign, optionalWorkload, type BuiltDesign } from "./design";
+import { baseBrief } from "./twist";
 import type { Brief, BriefRequirement, CompactDesign } from "./types";
 import { validateDesignFile } from "./validate";
 
@@ -60,7 +61,10 @@ function toYamlObject(state: DesignState, design: CompactDesign) {
   // unquoted fixture shorthand.
   const edges = design.edges.map((e) => ({ [`${e.source} -> ${e.target}`]: e.protocol }));
   const body = { design: { nodes, edges, placements: design.placements } };
-  if (state.challenge) return { challenge: state.challenge.id, ...body };
+  if (state.challenge) {
+    // Stage 2 says so, so Import opens the brief's twist (SPEC-brief-twist.md, F).
+    return { challenge: state.challenge.id, ...(state.challenge.stage ? { stage: "twist" } : {}), ...body };
+  }
   return {
     functionalRequirements: sandboxRequirements(state).map((fr) => ({
       ...fr,
@@ -107,10 +111,11 @@ export function exportDesignFile(state: DesignState): { text: string; fileName: 
   const compact = compactDesign(state.nodes, state.edges, state.features);
   if ("problems" in compact) return { error: compact.problems.join(" ") };
   const text = stringify(toYamlObject(state, compact.design));
+  // Checked against the stage-1 brief, which a stage-2 file's `stage: twist` points back to.
   const check = importDesignFile(
     text,
     fileName,
-    state.challenge ? [state.challenge] : [],
+    state.challenge ? [baseBrief(state.challenge)] : [],
     state.challenge?.id ?? null,
   );
   return "error" in check ? check : { text, fileName };
@@ -128,12 +133,16 @@ function laidOut(design: CompactDesign, nodes: SimNode[], edges: Edge[]): SimNod
   return nodes.map((n) => ({ ...n, position: positions.get(n.id)! }));
 }
 
-/** Read a design file (or a fixture) and build it, or say what's wrong with it. */
+/**
+ * Read a design file (or a fixture) and build it, or say what's wrong with it. A fixture
+ * goes into the current challenge at `currentStage`.
+ */
 export function importDesignFile(
   text: string,
   fileName: string,
   briefs: Brief[],
   currentBriefId: string | null,
+  currentStage: "twist" | null = null,
 ): { loaded: LoadedDesign } | { error: string } {
   let raw: unknown;
   try {
@@ -142,7 +151,7 @@ export function importDesignFile(
     return { error: `${fileName}: ${(e as Error).message}` };
   }
   try {
-    const file = validateDesignFile(raw, briefs, currentBriefId, fileName);
+    const file = validateDesignFile(raw, briefs, currentBriefId, fileName, currentStage);
     const built = buildCompactDesign(file.functionalRequirements, file.nfr, file.design);
     return {
       loaded: {

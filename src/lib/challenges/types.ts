@@ -113,6 +113,45 @@ export type Brief = {
   /** Questions for the student; not graded */
   reflection: string[];
   load?: BriefLoad;
+  /** An optional second stage, offered once the design passes (SPEC-brief-twist.md) */
+  twist?: BriefTwist;
+  /** Set only on the stage-2 brief that applyTwist makes */
+  stage?: BriefStage;
+};
+
+/** Feature fields a twist may change; a changed journey is a new requirement instead. */
+export type BriefFeatureChange = Partial<Omit<BriefFeature, "name" | "description">>;
+
+/** A change the client asks for once the design passes (SPEC-brief-twist.md, A). */
+export type BriefTwist = {
+  title: string;
+  /** What changed, in the client's words */
+  summary: string;
+  /** Replaces the brief's list */
+  outOfScope?: string[];
+  /** Overrides for existing requirements' features, by requirement id */
+  features?: Record<string, BriefFeatureChange>;
+  /** New requirements, after the brief's */
+  functionalRequirements?: BriefRequirement[];
+  /** Overrides for the brief's targets */
+  nfr?: Partial<NonFunctionalRequirements>;
+  /** Added after the brief's rules */
+  rules?: Rule[];
+  /** Merged over the brief's load block, by feature */
+  load?: BriefLoad;
+  /** Added after the brief's questions */
+  reflection?: string[];
+};
+
+/** What the stage-2 brief knows about how it was made. */
+export type BriefStage = {
+  title: string;
+  summary: string;
+  newRequirementIds: string[];
+  /** Existing requirements whose feature or load entry the twist changed */
+  changedRequirementIds: string[];
+  /** The stage-1 brief, with its twist */
+  base: Brief;
 };
 
 export type CompactNode = {
@@ -159,6 +198,8 @@ export type Fixture = {
   expect: FixtureExpectation;
   /** Why the engine gets this fixture wrong today, or null */
   knownGap: string | null;
+  /** "twist": a design for the brief's stage 2 (SPEC-brief-twist.md, G) */
+  stage?: "twist";
 };
 
 export type RuleResult = {

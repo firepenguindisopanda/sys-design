@@ -1,0 +1,143 @@
+# Tasks: `brief-twist`
+
+Spec: [SPEC-brief-twist.md](../../SPEC-brief-twist.md) (approved). Plan: [plan.md](plan.md).
+
+Standing verification: `npm test`, `npx tsc --noEmit`, `npm run lint` and `npm run build`
+pass. Every existing fixture's result, both demos, and the engine and load-model probes
+for stage 1 are unchanged. Save `PROBE=1` and `LOADSIM_PROBE=1` output before T2, and
+diff it after each task.
+
+---
+
+## Task 1: Tests first (done 2026-11-25, not committed)
+
+- [x] New `src/lib/challenges/twist.test.ts`: the merge rules, appended requirements and
+  rules in order, `outOfScope` replaced, `load` merged by feature, `stage` ids and `base`,
+  `twist` removed, input not mutated, a throw without a twist, `baseBrief`, and
+  `buildDesign` / `runFixture` with a `stage: twist` fixture.
+- [x] `validate.test.ts`: the twist read with defaults; refusals with paths (an unknown
+  key, a missing title or summary, an unknown requirement id or feature field, a bad value,
+  an unknown target, a bad new requirement or rule, a clashing id, the twist's load
+  checked against the merged requirements); fixture `stage`; design-file `stage`.
+- [x] `store.test.ts`: `twistOffered` in each of the six false cases and the true case;
+  `takeTwist` keeps nodes, edges, placements, `hintSteps` and `layoutVersion`, adds
+  unplaced features, clears results, leaves `hasUnsavedWork` false (a canvas edit then
+  makes it true), stays locked, checks the new rules, and does nothing outside stage 1 of
+  a twist; `startChallenge` returns to stage 1; `loadDesign` opens a stage-2 file.
+- [x] `design-file.test.ts`: a stage-2 round trip; no `stage` in stage 1; refused
+  `stage: twist`; a fixture loads into the current stage. The every-fixture round trip
+  uses the stage-2 brief for twist fixtures.
+- [x] `handoff.test.ts`: a stage-2 design reaches the load page with the twist's load.
+- [x] `verification-panel.test.tsx`: the offer only after a passing, current run of a
+  twist brief, by title without the summary; after `takeTwist`, no results and "Run again
+  against the new requirements"; the live region and its text; "Stage 2 passed".
+- [x] `brief-panel.test.tsx`: nothing of the twist in stage 1; What changed before the
+  scenario, Stage 2 of 2, the twist's out of scope, both sets of questions, no rules.
+- [x] New `requirements-panel.test.tsx`: New and Changed tags only in stage 2; a new
+  requirement shows Needs placement.
+- [x] `a11y.test.tsx`: the button is named; every control in stage 2 is named.
+- [x] `tests/challenges.test.ts`: `twist-*` names exactly the `stage: twist` fixtures;
+  for a brief with a twist, `twist-good`, at least two `twist-bad-*`, and `good.yaml`
+  fails the twist. `tests/calibration.test.ts`: the 3× rule for twist targets. Both pass
+  trivially until T6.
+- [x] Test-only twist: `src/test/twist-brief.ts` (`TEST_TWIST` on the link shortener).
+- [x] Stub `src/lib/challenges/twist.ts` (`applyTwist` throws, `baseBrief` returns its
+  input), so files that import it still load and their existing tests still run.
+
+**Result:** 48 failed, 1,914 passed, 52 skipped (20 of the skips are new tests behind a
+failing `beforeAll` that calls the `applyTwist` stub). Every failure is a new twist test,
+and each fails for the expected reason: `twist` / `stage: unknown field`, the `applyTwist`
+stub, `takeTwist` / `twistOffered` missing, or the offer card not rendered. No existing
+test fails. Lint is clean on every touched file. `tsc` has 54 errors, all of them the
+missing `twist` / `stage` types and the missing store action (T2 and T3). The probe
+baselines are saved in the session scratchpad (`probe-before.txt`,
+`loadsim-probe-before.txt`).
+
+## Task 2: Format and `applyTwist` (done 2026-11-25, not committed)
+
+- [x] `types.ts`: `BriefTwist`, `BriefFeatureChange` (no `name` or `description`),
+  `BriefStage`, `Brief.twist`, `Brief.stage`, `Fixture.stage`.
+- [x] `validate.ts`: `readTwist` (ids checked against the brief's; the twist's load checked
+  against stage 2's requirements and slow work), `readStage` for fixtures and design
+  files.
+- [x] `twist.ts`: `applyTwist`, `baseBrief`, `fixtureBrief`.
+- [x] `design.ts` and `run.ts`: `buildDesign` and `runFixture` use `fixtureBrief`.
+
+## Task 3: Store (done)
+
+- [x] `twistOffered(state)`, exported from `store.ts`.
+- [x] `takeTwist()`. One fix while building it: the canvas fingerprint lists
+  placements, so a new unplaced feature made a saved canvas look unsaved. A canvas that
+  was saved before the twist now stays saved after it.
+- [x] `loadDesign` already accepted a stage-2 brief; no change.
+
+## Task 4: Design files (done)
+
+- [x] Export writes `stage: twist` and checks the file against `baseBrief`;
+  `importDesignFile` takes `currentStage`.
+- [x] `design-io.tsx`: Import passes the current stage, so a fixture loads into it.
+- [x] `src/test/invariants.ts`: the round-trip invariant imports against `baseBrief`.
+
+## Task 5: Panels (done)
+
+- [x] Results panel: the offer row ("Passed. The client has come back with a change:
+  …", **Take on the change**), "Run again against the new requirements.", "Stage 2
+  passed. That's the whole brief.", and the `twist-announcement` live region.
+- [x] Brief tab: "· Stage 2 of 2" after the tagline; a violet What changed box first.
+- [x] Requirements: violet New / Changed tags, with a tooltip.
+- [x] The side panel's tabs are keyed by stage, so taking the change opens the Brief tab.
+
+**Result (T2–T5):**
+- `npm test`: 1,982 passed, 32 skipped, none failing.
+- `tsc`, `npm run lint` and `npm run build` are clean.
+- The engine and load-model probes are identical to the T1 baseline.
+
+**Browser (in-app pane, 800×600, dev server):** the test twist was added to the link
+shortener's `brief.yaml` for the check, then reverted.
+- **Stage 1:** the good design passed, and the offer showed.
+- **Taking the change:**
+  - Brief showed What changed and Stage 2 of 2;
+  - Requirements tagged Redirect "Changed" and View clicks "New".
+- **Running stage 2** failed placement, latency (71 against 70 ms: the test twist's 40 ms
+  only just bites) and throughput, with one hidden hint.
+- **`/simulate`** received stage 2 ("View clicks isn't placed on any compute").
+- **Not checked yet (T8):** Export/Import through the file dialogs, and Lighthouse.
+- **Pre-existing, not from this change:** going back from `/simulate` logs React's "script
+  tag while rendering" error for the early-click script in `src/app/page.tsx`.
+
+## Task 6: Pilot, `link-shortener` ("Click counts after all")
+
+- [ ] Probe first: with `backgroundWorkMs` on `redirect`, `good.yaml` fails latency, and
+  `good.yaml` plus a queue and a worker passes. If it doesn't, stop and record a finding.
+  The good design answers in 31 ms against 70, so the slow work needs to be well over
+  40 ms to bite clearly: 40 ms only reaches 71.
+- [ ] The `twist` block, with the new `view-clicks` requirement and any rule the engine
+  can't see.
+- [ ] `twist-good.yaml`; `twist-bad-more-instances.yaml`; `twist-bad-click-in-request.yaml`
+  (or other single flaws the probe shows).
+- [ ] A `load` override calibrated with `LOADSIM_PROBE`; record the numbers here.
+- [ ] Check the loops over every fixture that pass `c.brief` on to something other than
+  `buildDesign` (the load probe, `readiness.test.ts`, the stress invariants,
+  `graph.test.ts`). Give them the stage-2 brief for twist fixtures.
+
+**Verify:** the G rules in `tests/challenges.test.ts` and calibration pass. One commit.
+
+## Task 7: Pilot, `course-registration` ("Tell me when I'm in")
+
+- [ ] Probe first: a new requirement with a high `pollingRpm` fails `good.yaml` on
+  throughput, and SSE from compute to the clients passes.
+- [ ] The `twist` block, fixtures and load, as in T6.
+
+**Verify:** as in T6. One commit.
+
+## Task 8: Docs and checks
+
+- [ ] `docs/challenges/brief-format.md`: the `twist` block, the fixture `stage`, the G
+  rules.
+- [ ] `README.md`: one paragraph.
+- [ ] Full checks; `npm run test:browser`.
+- [ ] Browser (Chrome DevTools, exact viewports): pass the link shortener, take the change,
+  see the latency fail, add a queue and a worker, pass; Export and Import round trip;
+  `/simulate` in stage 2.
+- [ ] Lighthouse accessibility 100 in stage 2.
+- [ ] Update `HANDOVER.md` and the spec's status.

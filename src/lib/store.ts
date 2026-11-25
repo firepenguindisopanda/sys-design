@@ -15,6 +15,7 @@ import { COMPONENT_CATALOG, DEFAULT_CAPACITIES } from "./catalog";
 import { clampPatch, isPlainObject } from "./config-limits";
 import { createStyledEdge, styleEdgeForProtocol } from "./edges";
 import { evaluateRules } from "./challenges/rules";
+import { applyTwist } from "./challenges/twist";
 import { layoutByRole } from "./layout";
 import { defaultProtocol, freeSpot } from "./placement";
 import type { LoadedDesign } from "./challenges/design-file";
@@ -118,6 +119,12 @@ type SimulatorState = {
   loadFanInDemo: () => void;
   clearCanvas: () => void;
   startChallenge: (brief: Brief) => void;
+  /**
+   * Move a challenge to its twist's stage 2 (SPEC-brief-twist.md, D): the canvas stays,
+   * the requirements and targets change, and the results go. Only in stage 1 of a brief
+   * with a twist; the results panel offers it when twistOffered() says so.
+   */
+  takeTwist: () => void;
   leaveChallenge: () => void;
   /** Replace the canvas with an imported design, in its challenge or the sandbox */
   loadDesign: (loaded: LoadedDesign) => void;
@@ -416,6 +423,15 @@ const fanInSeed = (): ReturnType<typeof demoSeed> => {
 
 const SEVERITY: Record<CheckStatus, number> = { pass: 0, warn: 1, fail: 2 };
 
+/** A brief's requirements as the store's requirement list. */
+function requirementList(brief: Brief): FunctionalRequirement[] {
+  return brief.functionalRequirements.map((fr) => ({
+    id: `freq-${fr.id}`,
+    text: fr.text,
+    featureId: fr.id,
+  }));
+}
+
 /** Fresh canvas for a challenge: the brief's requirements as unplaced features. */
 function challengeSeed(brief: Brief) {
   return {
@@ -424,11 +440,7 @@ function challengeSeed(brief: Brief) {
     hintSteps: {},
     nodes: [],
     edges: [],
-    functionalReqs: brief.functionalRequirements.map((fr) => ({
-      id: `freq-${fr.id}`,
-      text: fr.text,
-      featureId: fr.id,
-    })),
+    functionalReqs: requirementList(brief),
     features: brief.functionalRequirements.map(
       (fr): FeatureBlock => ({ id: fr.id, ...fr.feature, placedOnNodeId: null }),
     ),
@@ -765,6 +777,31 @@ useSimulatorStore.subscribe((s) => {
   startChallenge: (brief) =>
     set({ ...withBaseline(challengeSeed(brief)), layoutVersion: get().layoutVersion + 1, tidyUndo: null }),
 
+  takeTwist: () => {
+    const { challenge, features, baseline } = get();
+    if (!challenge?.twist || challenge.stage) return;
+    const stage2 = applyTwist(challenge);
+    const placed = new Map(features.map((f) => [f.id, f.placedOnNodeId]));
+    const next = {
+      challenge: stage2,
+      functionalReqs: requirementList(stage2),
+      // Features keep their placements; new ones start unplaced.
+      features: stage2.functionalRequirements.map(
+        (fr): FeatureBlock => ({ id: fr.id, ...fr.feature, placedOnNodeId: placed.get(fr.id) ?? null }),
+      ),
+      nfr: { ...stage2.nfr },
+      // The old results were for requirements that no longer exist.
+      verification: null,
+      ruleResults: null,
+      verifiedFingerprint: null,
+    };
+    // The new requirements aren't unsaved work; the student's canvas still is. The canvas
+    // fingerprint lists placements, so a saved canvas stays saved with the new features.
+    const savedCanvas = fingerprint(get()).canvas === baseline.canvas;
+    const after = fingerprint({ ...get(), ...next });
+    set({ ...next, baseline: { canvas: savedCanvas ? after.canvas : baseline.canvas, rest: after.rest } });
+  },
+
   leaveChallenge: () =>
     set({
       ...withBaseline(demoSeed()),
@@ -831,3 +868,18 @@ useSimulatorStore.subscribe((s) => {
 
   cancelReplace: () => set({ pendingReplace: null }),
 }));
+
+/**
+ * True when the results panel should offer the brief's twist (SPEC-brief-twist.md, C):
+ * stage 1 of a brief with a twist, after a run that didn't fail, while its results are
+ * current.
+ */
+export function twistOffered(s: Pick<SimulatorState, "challenge" | "verification" | "resultsAreStale">): boolean {
+  return Boolean(
+    s.challenge?.twist &&
+      !s.challenge.stage &&
+      s.verification &&
+      s.verification.overall !== "fail" &&
+      !s.resultsAreStale(),
+  );
+}

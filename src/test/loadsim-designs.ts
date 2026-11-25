@@ -1,6 +1,7 @@
 import path from "node:path";
 import { buildCompactDesign, buildDesign, type BuiltDesign } from "@/lib/challenges/design";
 import { loadChallenges } from "@/lib/challenges/load";
+import { applyTwist } from "@/lib/challenges/twist";
 import type { Brief, BriefFeature, BriefRequirement, CompactDesign } from "@/lib/challenges/types";
 import { featureLoads } from "@/lib/loadsim/scenario";
 import { simulateLoad } from "@/lib/loadsim/model";
@@ -19,12 +20,13 @@ export function briefById(id: string): Brief {
   return brief;
 }
 
-/** A brief's fixture, built as the store would hold it. */
+/** A brief's fixture, built as the store would hold it, with the stage-2 brief for a twist fixture. */
 export function fixtureDesign(briefId: string, fixtureName: string): BuiltDesign & { brief: Brief } {
   const challenge = challenges.find((c) => c.brief.id === briefId);
   const fixture = challenge?.fixtures.find((f) => f.name === fixtureName);
   if (!challenge || !fixture) throw new Error(`no fixture ${briefId}/${fixtureName}`);
-  return { brief: challenge.brief, ...buildDesign(challenge.brief, fixture) };
+  const brief = fixture.stage ? applyTwist(challenge.brief) : challenge.brief;
+  return { brief, ...buildDesign(challenge.brief, fixture) };
 }
 
 export function requirement(

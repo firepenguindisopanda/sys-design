@@ -12,8 +12,8 @@ export function SidePanel() {
   return (
     <div className="h-full border-l border-slate-200 bg-[var(--panel)]">
       {challenge ? (
-        // Keyed so a newly picked challenge opens on its brief.
-        <Tabs key={challenge.id} defaultValue="brief" className="h-full flex-col gap-0">
+        // Keyed so a newly picked challenge, or its twist's stage 2, opens on its brief.
+        <Tabs key={`${challenge.id}:${challenge.stage ? 2 : 1}`} defaultValue="brief" className="h-full flex-col gap-0">
           {/* Below xl this panel is in a sheet; leave room for the sheet's close button. */}
           <div className="border-b border-slate-200 py-2 pr-12 pl-3 xl:pr-3">
             <TabsList className="w-full">

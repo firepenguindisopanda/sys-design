@@ -1,6 +1,8 @@
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
+import { buildDesign } from "@/lib/challenges/design";
 import { loadChallenges } from "@/lib/challenges/load";
+import { withTestTwist } from "@/test/twist-brief";
 import { useSimulatorStore } from "@/lib/store";
 import { renderWithStore as render } from "@/test/render-with-store";
 import { PendingProtocolPicker } from "./edge-inspector";
@@ -133,6 +135,32 @@ describe("results panel hint names", () => {
     html = render(<VerificationPanel />);
     expect(html).toContain("Show the fix");
     expect(unnamedControls(html)).toEqual([]);
+  });
+});
+
+describe("twist names (SPEC-brief-twist.md)", () => {
+  const linkShortener = loadChallenges(path.join(process.cwd(), "challenges")).find(
+    (c) => c.brief.id === "link-shortener",
+  )!;
+  const base = withTestTwist(linkShortener.brief);
+
+  beforeEach(() => {
+    store().startChallenge(base);
+    const { nodes, edges, features } = buildDesign(base, linkShortener.fixtures.find((f) => f.name === "good")!);
+    useSimulatorStore.setState({ nodes, edges, features });
+    store().runVerification();
+  });
+
+  it("names the Take on the change button", () => {
+    const html = render(<VerificationPanel />);
+    expect(html).toContain("Take on the change");
+    expect(unnamedControls(html)).toEqual([]);
+  });
+
+  it("names every control in stage 2", () => {
+    store().takeTwist();
+    expect(unnamedControls(render(<VerificationPanel />))).toEqual([]);
+    expect(unnamedControls(render(<RequirementsPanel />))).toEqual([]);
   });
 });
 

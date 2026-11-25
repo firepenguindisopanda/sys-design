@@ -20,6 +20,26 @@ describe("challenges", () => {
       expect(names.filter((n) => n.startsWith("bad-")).length).toBeGreaterThanOrEqual(3);
     });
 
+    it(`${brief.id}: names twist fixtures twist-*, and only those`, () => {
+      for (const f of fixtures) expect(f.name.startsWith("twist-"), f.name).toBe(f.stage === "twist");
+    });
+
+    // The twist must bite (SPEC-brief-twist.md, G).
+    if (brief.twist) {
+      it(`${brief.id}: has a twist-good fixture and at least two twist-bad ones`, () => {
+        const names = fixtures.map((f) => f.name);
+        expect(names.filter((n) => n === "twist-good")).toHaveLength(1);
+        expect(names.filter((n) => n.startsWith("twist-bad-")).length).toBeGreaterThanOrEqual(2);
+      });
+
+      it(`${brief.id}: the good design fails the twist`, () => {
+        const good = fixtures.find((f) => f.name === "good")!;
+        const run = runFixture(brief, { ...good, stage: "twist", expect: { pass: false, fails: [], warns: [] } });
+        const failed = [...run.statuses].filter(([, s]) => s.status === "fail").map(([id]) => id);
+        expect(failed, "the twist changes nothing the good design gets wrong").not.toEqual([]);
+      });
+    }
+
     for (const fixture of fixtures) {
       const name = `${brief.id}/${fixture.name}`;
       const test = () => expect(runFixture(brief, fixture).mismatches).toEqual([]);

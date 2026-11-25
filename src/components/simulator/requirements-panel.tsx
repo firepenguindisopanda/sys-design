@@ -36,6 +36,14 @@ export function RequirementsPanel() {
   const setNfr = useSimulatorStore((s) => s.setNfr);
   // In a challenge the brief fixes requirements and targets; placement stays open.
   const locked = useSimulatorStore((s) => s.challenge !== null);
+  // In a twist's stage 2, which requirements are new or changed (SPEC-brief-twist.md, E).
+  const stage = useSimulatorStore((s) => s.challenge?.stage ?? null);
+  const tagFor = (featureId: string) =>
+    stage?.newRequirementIds.includes(featureId)
+      ? "New"
+      : stage?.changedRequirementIds.includes(featureId)
+        ? "Changed"
+        : null;
 
   const computeNodes = nodes.filter((n) => isComputeKind(n.data.componentKind));
   // Lets <SelectValue> show node names instead of ids.
@@ -104,6 +112,7 @@ export function RequirementsPanel() {
             {functionalReqs.map((req) => {
               const feature = features.find((f) => f.id === req.featureId);
               if (!feature) return null;
+              const tag = tagFor(feature.id);
               return (
                 <li
                   key={req.id}
@@ -111,6 +120,19 @@ export function RequirementsPanel() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-xs font-medium leading-snug text-slate-800">{req.text}</p>
+                    {tag && (
+                      <Badge
+                        variant="secondary"
+                        className="shrink-0 bg-violet-100 text-[10px] text-violet-900"
+                        title={
+                          tag === "New"
+                            ? "Added by the change to the brief"
+                            : "Its numbers changed with the brief"
+                        }
+                      >
+                        {tag}
+                      </Badge>
+                    )}
                     {locked ? null : (
                       <Button
                         type="button"

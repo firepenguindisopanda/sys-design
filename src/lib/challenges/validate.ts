@@ -2,11 +2,14 @@ import { COMPONENT_CATALOG, isComputeKind } from "@/lib/catalog";
 import { configProblem, numericConfigFields } from "@/lib/config-limits";
 import { PROTOCOL_META } from "@/lib/edges";
 import type { ComponentKind, EdgeProtocol, NonFunctionalRequirements } from "@/lib/types";
+import { applyTwist } from "./twist";
 import type {
   Brief,
+  BriefFeatureChange,
   BriefLoad,
   BriefLoadFeature,
   BriefRequirement,
+  BriefTwist,
   CompactDesign,
   CompactEdge,
   CompactNode,
@@ -296,6 +299,149 @@ function readRule(r: Reader, raw: unknown, path: string): Rule {
   return r.fail(r.at(path, "type"), `unknown rule type ${JSON.stringify(raw.type)}`);
 }
 
+/** Feature fields a twist may change, read as readRequirement reads them. */
+function readFeatureChange(r: Reader, raw: unknown, path: string): BriefFeatureChange {
+  const f = r.obj(raw, path, [
+    "resources",
+    "targetRpm",
+    "computeMsPerRequest",
+    "backgroundWorkMs",
+    "pollingRpm",
+    "fileRpm",
+    "writeRpm",
+  ]);
+  const change: BriefFeatureChange = {};
+  if (f.resources !== undefined) {
+    const rp = r.at(path, "resources");
+    const res = r.obj(f.resources, rp, ["memoryGb", "vcpus", "storageGb"]);
+    change.resources = {
+      memoryGb: r.num(res.memoryGb, r.at(rp, "memoryGb")),
+      vcpus: r.num(res.vcpus, r.at(rp, "vcpus")),
+      storageGb: r.num(res.storageGb, r.at(rp, "storageGb")),
+    };
+  }
+  if (f.targetRpm !== undefined) change.targetRpm = r.num(f.targetRpm, r.at(path, "targetRpm"));
+  for (const key of ["computeMsPerRequest", "backgroundWorkMs", "pollingRpm", "fileRpm", "writeRpm"] as const) {
+    if (f[key] !== undefined) change[key] = r.num(f[key], r.at(path, key), 1);
+  }
+  return change;
+}
+
+/** Partial targets, each read as readNfr reads it. */
+function readNfrChange(r: Reader, raw: unknown, path: string): Partial<NonFunctionalRequirements> {
+  const o = r.obj(raw, path, ["maxLatencyMs", "minThroughputRpm", "minAvailabilityPct", "maxMonthlyCostUsd"]);
+  const nfr: Partial<NonFunctionalRequirements> = {};
+  if (o.maxLatencyMs !== undefined) nfr.maxLatencyMs = r.num(o.maxLatencyMs, r.at(path, "maxLatencyMs"), 1);
+  if (o.minThroughputRpm !== undefined) {
+    nfr.minThroughputRpm = r.num(o.minThroughputRpm, r.at(path, "minThroughputRpm"));
+  }
+  if (o.minAvailabilityPct !== undefined) {
+    const avail = r.num(o.minAvailabilityPct, r.at(path, "minAvailabilityPct"));
+    if (avail > 100) r.fail(r.at(path, "minAvailabilityPct"), "must be at most 100");
+    nfr.minAvailabilityPct = avail;
+  }
+  if (o.maxMonthlyCostUsd !== undefined) {
+    nfr.maxMonthlyCostUsd =
+      o.maxMonthlyCostUsd === null ? null : r.num(o.maxMonthlyCostUsd, r.at(path, "maxMonthlyCostUsd"));
+  }
+  return nfr;
+}
+
+/**
+ * A brief's twist (SPEC-brief-twist.md, A). Ids are checked against the brief's, and the
+ * twist's load against the requirements and slow work stage 2 will have.
+ */
+function readTwist(
+  r: Reader,
+  raw: unknown,
+  brief: Pick<Brief, "functionalRequirements" | "rules">,
+  path: string,
+): BriefTwist {
+  const o = r.obj(raw, path, [
+    "title",
+    "summary",
+    "outOfScope",
+    "features",
+    "functionalRequirements",
+    "nfr",
+    "rules",
+    "load",
+    "reflection",
+  ]);
+  const twist: BriefTwist = { title: r.str(o.title, r.at(path, "title")), summary: r.str(o.summary, r.at(path, "summary")) };
+
+  if (o.outOfScope !== undefined) {
+    const p = r.at(path, "outOfScope");
+    twist.outOfScope = r.list(o.outOfScope, p).map((s, i) => r.str(s, r.at(p, i)));
+  }
+
+  const frIds = brief.functionalRequirements.map((fr) => fr.id);
+  if (o.features !== undefined) {
+    const p = r.at(path, "features");
+    const features = r.obj(o.features, p, frIds);
+    twist.features = {};
+    for (const [id, value] of Object.entries(features)) {
+      twist.features[id] = readFeatureChange(r, value, r.at(p, id));
+    }
+  }
+
+  if (o.functionalRequirements !== undefined) {
+    const p = r.at(path, "functionalRequirements");
+    const seen = new Set(frIds);
+    twist.functionalRequirements = r.list(o.functionalRequirements, p).map((fr, i) => {
+      const req = readRequirement(r, fr, r.at(p, i));
+      if (seen.has(req.id)) r.fail(r.at(p, i), `duplicate requirement id "${req.id}"`);
+      seen.add(req.id);
+      return req;
+    });
+  }
+
+  if (o.nfr !== undefined) twist.nfr = readNfrChange(r, o.nfr, r.at(path, "nfr"));
+
+  if (o.rules !== undefined) {
+    const p = r.at(path, "rules");
+    const seen = new Set(brief.rules.map((rule) => rule.id));
+    twist.rules = r.list(o.rules, p).map((rule, i) => {
+      const read = readRule(r, rule, r.at(p, i));
+      if (seen.has(read.id)) r.fail(r.at(p, i), `duplicate rule id "${read.id}"`);
+      seen.add(read.id);
+      return read;
+    });
+  }
+
+  if (o.load !== undefined) {
+    // Stage 2's requirements, with the slow work the twist adds.
+    const stage2 = [
+      ...brief.functionalRequirements.map((fr) => ({
+        id: fr.id,
+        feature: { ...fr.feature, ...twist.features?.[fr.id] },
+      })),
+      ...(twist.functionalRequirements ?? []),
+    ];
+    twist.load = readLoad(
+      r,
+      o.load,
+      stage2.map((fr) => fr.id),
+      new Set(stage2.filter((fr) => fr.feature.backgroundWorkMs !== undefined).map((fr) => fr.id)),
+      r.at(path, "load"),
+    );
+  }
+
+  if (o.reflection !== undefined) {
+    const p = r.at(path, "reflection");
+    twist.reflection = r.list(o.reflection, p).map((s, i) => r.str(s, r.at(p, i)));
+  }
+  return twist;
+}
+
+/** A fixture's or design file's `stage`, applied to `brief` (SPEC-brief-twist.md, F and G). */
+function readStage(r: Reader, raw: unknown, brief: Brief): Brief {
+  if (raw === undefined) return brief;
+  if (raw !== "twist") return r.fail("stage", 'expected "twist"');
+  if (brief.stage) return brief;
+  return brief.twist ? applyTwist(brief) : r.fail("stage", `the "${brief.id}" brief has no twist`);
+}
+
 export function validateBrief(raw: unknown, file: string): Brief {
   const r = reader(file);
   const o = r.obj(raw, "", [
@@ -310,6 +456,7 @@ export function validateBrief(raw: unknown, file: string): Brief {
     "rules",
     "reflection",
     "load",
+    "twist",
   ]);
 
   const frs = r.list(o.functionalRequirements, "functionalRequirements");
@@ -344,6 +491,7 @@ export function validateBrief(raw: unknown, file: string): Brief {
             "load",
           ),
         }),
+    ...(o.twist === undefined ? {} : { twist: readTwist(r, o.twist, { functionalRequirements, rules }, "twist") }),
   };
 }
 
@@ -450,12 +598,15 @@ function readExpectation(r: Reader, raw: unknown, brief: Brief, path: string): F
   return { pass, fails, warns };
 }
 
-export function validateFixture(raw: unknown, brief: Brief, file: string, name: string): Fixture {
+export function validateFixture(raw: unknown, stageOne: Brief, file: string, name: string): Fixture {
   const r = reader(file);
-  const o = r.obj(raw, "", ["description", "design", "expect", "knownGap"]);
+  const o = r.obj(raw, "", ["description", "stage", "design", "expect", "knownGap"]);
+  // A twist fixture is checked against the stage-2 brief (SPEC-brief-twist.md, G).
+  const brief = readStage(r, o.stage, stageOne);
   return {
     name,
     description: r.str(o.description, "description"),
+    ...(o.stage === undefined ? {} : { stage: "twist" as const }),
     design: readDesign(
       r,
       o.design,
@@ -478,17 +629,20 @@ export type DesignFile = {
 /**
  * Read an exported design or a fixture. `challenge: <id>` picks that brief; a sandbox
  * file carries its own requirements and targets; a file with neither (a fixture) is for
- * the current challenge. Fixture-only keys are accepted and ignored.
+ * the current challenge, in its current stage. `stage: twist` opens the challenge's stage
+ * 2 (SPEC-brief-twist.md, F). Fixture-only keys are accepted and ignored.
  */
 export function validateDesignFile(
   raw: unknown,
   briefs: Brief[],
   currentBriefId: string | null,
   file: string,
+  currentStage: "twist" | null = null,
 ): DesignFile {
   const r = reader(file);
   const o = r.obj(raw, "", [
     "challenge",
+    "stage",
     "functionalRequirements",
     "nfr",
     "design",
@@ -502,13 +656,15 @@ export function validateDesignFile(
   let nfr: NonFunctionalRequirements;
   if (o.challenge !== undefined) {
     const id = r.str(o.challenge, "challenge");
-    brief = briefs.find((b) => b.id === id) ?? r.fail("challenge", `no challenge called ${JSON.stringify(id)}`);
+    const found = briefs.find((b) => b.id === id) ?? r.fail("challenge", `no challenge called ${JSON.stringify(id)}`);
+    brief = readStage(r, o.stage, found);
     if (o.functionalRequirements !== undefined) {
       r.fail("functionalRequirements", "not allowed with challenge; the brief sets the requirements");
     }
     if (o.nfr !== undefined) r.fail("nfr", "not allowed with challenge; the brief sets the targets");
     ({ functionalRequirements, nfr } = brief);
   } else if (o.functionalRequirements !== undefined) {
+    if (o.stage !== undefined) r.fail("stage", "only allowed with challenge; the sandbox has no stages");
     brief = null;
     functionalRequirements = r
       .list(o.functionalRequirements, "functionalRequirements")
@@ -521,8 +677,9 @@ export function validateDesignFile(
     if (!current) {
       throw new Error(`${file}: This design has no requirements. Pick its challenge first, then import it.`);
     }
-    brief = current;
-    ({ functionalRequirements, nfr } = current);
+    // The current stage, unless the file asks for stage 2.
+    brief = readStage(r, o.stage ?? (currentStage ?? undefined), current);
+    ({ functionalRequirements, nfr } = brief);
   }
 
   const design = readDesign(

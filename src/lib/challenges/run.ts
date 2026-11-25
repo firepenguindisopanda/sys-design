@@ -2,6 +2,7 @@ import { runVerification } from "@/lib/simulation";
 import type { CheckStatus, VerificationResult } from "@/lib/types";
 import { buildDesign } from "./design";
 import { evaluateRules } from "./rules";
+import { fixtureBrief } from "./twist";
 import type { Brief, Fixture, RuleResult } from "./types";
 
 export type FixtureRun = {
@@ -14,7 +15,8 @@ export type FixtureRun = {
 };
 
 /** Run a fixture through the engine and the brief's rules, and compare with its expectation. */
-export function runFixture(brief: Brief, fixture: Fixture): FixtureRun {
+export function runFixture(stageOne: Brief, fixture: Fixture): FixtureRun {
+  const brief = fixtureBrief(stageOne, fixture);
   const { nodes, edges, features, nfr } = buildDesign(brief, fixture);
   const verification = runVerification(nodes, edges, features, nfr);
   const rules = evaluateRules(brief, nodes, edges);

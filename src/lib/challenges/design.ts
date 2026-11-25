@@ -16,6 +16,7 @@ import type {
   CompactNode,
   Fixture,
 } from "./types";
+import { fixtureBrief } from "./twist";
 
 type SimNode = Node<DesignNodeData>;
 
@@ -77,7 +78,9 @@ export function optionalWorkload(
 
 /** Turn a validated fixture into the inputs runVerification takes. */
 export function buildDesign(brief: Brief, fixture: Fixture): BuiltDesign {
-  return buildCompactDesign(brief.functionalRequirements, brief.nfr, fixture.design);
+  // A twist fixture is built with the stage-2 requirements and targets (SPEC-brief-twist.md, G).
+  const b = fixtureBrief(brief, fixture);
+  return buildCompactDesign(b.functionalRequirements, b.nfr, fixture.design);
 }
 
 /** Same as buildDesign, for requirements and targets that may not come from a brief. */

@@ -7,7 +7,8 @@ import { loadChallenges } from "./challenges/load";
 import { runFixture } from "./challenges/run";
 import { getEdgeData } from "./edges";
 import { layoutByRole } from "./layout";
-import { useSimulatorStore } from "./store";
+import { TEST_TWIST, withTestTwist } from "@/test/twist-brief";
+import { twistOffered, useSimulatorStore } from "./store";
 
 const store = () => useSimulatorStore.getState();
 
@@ -848,5 +849,182 @@ describe("Tidy layout and Undo tidy (SPEC-auto-layout.md)", () => {
     expect(store().tidyLayout()).toBe(0);
     expect(store().tidyUndo).toBeNull();
     expect(store().layoutVersion).toBe(version);
+  });
+});
+
+describe("twist (SPEC-brief-twist.md, C and D)", () => {
+  const base = withTestTwist(brief);
+  const goodText = readFileSync(
+    path.resolve(__dirname, "../../challenges/link-shortener/fixtures/good.yaml"),
+    "utf8",
+  );
+
+  /** Open a design file as Import would, then run it. */
+  function open(text: string, briefs = [base], current: string | null = null) {
+    const result = importDesignFile(text, "test.yaml", briefs, current);
+    if ("error" in result) throw new Error(result.error);
+    store().loadDesign(result.loaded);
+  }
+
+  /** The good design in the twisted challenge, run once: it passes stage 1. */
+  function passStageOne() {
+    open(`challenge: link-shortener\n${goodText}`);
+    store().runVerification();
+    expect(store().verification!.overall).not.toBe("fail");
+  }
+
+  beforeEach(() => store().loadDemo());
+
+  describe("twistOffered", () => {
+    it("is offered after a passing, current run in stage 1 of a brief with a twist", () => {
+      passStageOne();
+      expect(twistOffered(store())).toBe(true);
+    });
+
+    it.each<[string, () => void]>([
+      [
+        "in the sandbox",
+        () => {
+          store().runVerification();
+        },
+      ],
+      [
+        "for a brief without a twist",
+        () => {
+          open(`challenge: link-shortener\n${goodText}`, [brief]);
+          store().runVerification();
+        },
+      ],
+      ["before a run", () => open(`challenge: link-shortener\n${goodText}`)],
+      [
+        "after a failing run",
+        () => {
+          store().startChallenge(base);
+          store().runVerification();
+        },
+      ],
+      [
+        "once the passing results are old",
+        () => {
+          passStageOne();
+          store().addComponent("vm");
+        },
+      ],
+      [
+        "in stage 2",
+        () => {
+          passStageOne();
+          store().takeTwist();
+          store().runVerification();
+        },
+      ],
+    ])("is not offered %s", (_, setUp) => {
+      setUp();
+      expect(twistOffered(store())).toBe(false);
+    });
+  });
+
+  describe("takeTwist", () => {
+    it("keeps the canvas and placements and swaps in the stage-2 requirements", () => {
+      passStageOne();
+      useSimulatorStore.setState({ hintSteps: { "db-replicas": 2 } });
+      const before = store();
+
+      store().takeTwist();
+      const s = store();
+
+      expect(s.challenge!.stage?.title).toBe(TEST_TWIST.title);
+      expect(s.challenge!.stage?.base).toBe(base);
+      expect(s.nodes).toEqual(before.nodes);
+      expect(s.edges).toEqual(before.edges);
+      expect(s.hintSteps).toEqual({ "db-replicas": 2 });
+      expect(s.layoutVersion).toBe(before.layoutVersion);
+
+      const placed = (id: string) => s.features.find((f) => f.id === id)?.placedOnNodeId;
+      for (const f of before.features) expect(placed(f.id)).toBe(f.placedOnNodeId);
+      expect(placed("view-clicks")).toBeNull();
+      expect(s.features.find((f) => f.id === "redirect")).toMatchObject({ backgroundWorkMs: 40 });
+      expect(s.functionalReqs.map((r) => r.id)).toEqual([
+        ...before.functionalReqs.map((r) => r.id),
+        "freq-view-clicks",
+      ]);
+      expect(s.nfr).toEqual({ ...before.nfr, maxMonthlyCostUsd: 320 });
+    });
+
+    it("clears the results, which were for the old requirements", () => {
+      passStageOne();
+      store().takeTwist();
+      expect(store().verification).toBeNull();
+      expect(store().ruleResults).toBeNull();
+      expect(store().verifiedFingerprint).toBeNull();
+    });
+
+    it("doesn't count as unsaved work, but later canvas edits still do", () => {
+      passStageOne();
+      store().takeTwist();
+      expect(store().hasUnsavedWork()).toBe(false);
+      store().addComponent("vm");
+      expect(store().hasUnsavedWork()).toBe(true);
+    });
+
+    it("keeps canvas work from stage 1 unsaved", () => {
+      passStageOne();
+      store().addComponent("vm");
+      store().runVerification();
+      store().takeTwist();
+      expect(store().hasUnsavedWork()).toBe(true);
+    });
+
+    it("checks the twist's rules on the next run", () => {
+      passStageOne();
+      store().takeTwist();
+      store().runVerification();
+      expect(store().ruleResults!.map((r) => r.id)).toContain("click-queue");
+      expect(store().verification!.overall).toBe("fail");
+    });
+
+    it("keeps the requirements and targets locked in stage 2", () => {
+      passStageOne();
+      store().takeTwist();
+      const before = { reqs: store().functionalReqs, features: store().features, nfr: store().nfr };
+      store().addFunctionalRequirement("Something extra");
+      store().updateFeature("view-clicks", { targetRpm: 1 });
+      store().setNfr({ maxLatencyMs: 9999 });
+      expect(store().functionalReqs).toEqual(before.reqs);
+      expect(store().features).toEqual(before.features);
+      expect(store().nfr).toEqual(before.nfr);
+    });
+
+    it("does nothing in the sandbox, without a twist, or in stage 2", () => {
+      for (const setUp of [
+        () => store().loadDemo(),
+        () => store().startChallenge(brief),
+        () => {
+          passStageOne();
+          store().takeTwist();
+        },
+      ]) {
+        setUp();
+        const before = store();
+        store().takeTwist();
+        expect(store()).toEqual(before);
+      }
+    });
+
+    it("startChallenge goes back to stage 1", () => {
+      passStageOne();
+      store().takeTwist();
+      store().startChallenge(base);
+      expect(store().challenge).toBe(base);
+      expect(store().features.map((f) => f.id)).toEqual(["create-link", "redirect"]);
+    });
+  });
+
+  it("loadDesign opens a stage-2 file in stage 2", () => {
+    open(`challenge: link-shortener\nstage: twist\n${goodText}`);
+    expect(store().challenge!.stage?.base).toBe(base);
+    expect(store().nfr.maxMonthlyCostUsd).toBe(320);
+    expect(store().features.find((f) => f.id === "view-clicks")?.placedOnNodeId).toBeNull();
+    expect(store().hasUnsavedWork()).toBe(false);
   });
 });

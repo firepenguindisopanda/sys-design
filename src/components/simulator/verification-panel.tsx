@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { EARLY_CLICK_ATTRIBUTE, takeEarlyClick } from "@/lib/early-click";
 import { hintsUsed, stageRules } from "@/lib/hints";
 import { countResults, orderResults, summarizeCounts, type ResultRow } from "@/lib/results";
-import { useSimulatorStore } from "@/lib/store";
+import { twistOffered, useSimulatorStore } from "@/lib/store";
 import type { CheckStatus, VerificationResult } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +27,7 @@ const RESULTS_ID = "verification-results";
 /** Run simulation's name for clicks made before React took over the page. */
 const EARLY_CLICK_RUN = "run";
 const HINT_ANNOUNCER_ID = "hint-announcement";
+const TWIST_ANNOUNCER_ID = "twist-announcement";
 
 const STATUS_SPOKEN: Record<CheckStatus, string> = {
   fail: "Failed:",
@@ -43,6 +44,13 @@ export function VerificationPanel() {
   const revealNextHint = useSimulatorStore((s) => s.revealNextHint);
   const advanceHint = useSimulatorStore((s) => s.advanceHint);
   const stale = useSimulatorStore((s) => s.verification !== null && s.resultsAreStale());
+  // The brief's twist (SPEC-brief-twist.md, C and D).
+  const offered = useSimulatorStore(twistOffered);
+  const takeTwist = useSimulatorStore((s) => s.takeTwist);
+  const stage = useSimulatorStore((s) => s.challenge?.stage ?? null);
+  const twistTitle = useSimulatorStore((s) => s.challenge?.twist?.title ?? null);
+  const twistOffer = offered ? twistTitle : null;
+  const stageTwoPassed = stage !== null && verification !== null && verification.overall !== "fail" && !stale;
   // Hidden only for the result it was hidden on, so a new run shows the panel again.
   const [hiddenFor, setHiddenFor] = useState<VerificationResult | null>(null);
   const hidden = verification !== null && hiddenFor === verification;
@@ -137,6 +145,9 @@ export function VerificationPanel() {
           <span id={HINT_ANNOUNCER_ID} aria-live="polite" className="sr-only">
             {hintSaid?.for === verification && hintSaid.text}
           </span>
+          <span id={TWIST_ANNOUNCER_ID} aria-live="polite" className="sr-only">
+            {stage && !verification && `The client changed the brief: ${stage.title}.`}
+          </span>
         </div>
         <div className="flex items-center gap-2">
           {verification && (
@@ -164,6 +175,33 @@ export function VerificationPanel() {
           </Button>
         </div>
       </div>
+
+      {twistOffer && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-violet-200 bg-violet-50 px-4 py-2">
+          <p className="text-xs text-slate-800">
+            <strong className="font-semibold">Passed.</strong> The client has come back with a change:{" "}
+            <em className="font-medium not-italic text-violet-900">{twistOffer}</em>.
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            onClick={takeTwist}
+            className="h-7 bg-violet-700 text-xs hover:bg-violet-800"
+          >
+            Take on the change
+          </Button>
+        </div>
+      )}
+      {stage && !verification && (
+        <p className="border-t border-violet-200 bg-violet-50 px-4 py-2 text-xs text-slate-800">
+          Run again against the new requirements.
+        </p>
+      )}
+      {stageTwoPassed && (
+        <p className="border-t border-teal-100 bg-teal-50 px-4 py-2 text-xs text-teal-900">
+          Stage 2 passed. That&apos;s the whole brief.
+        </p>
+      )}
 
       {verification && (
         <div

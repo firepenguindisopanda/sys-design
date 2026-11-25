@@ -5,6 +5,7 @@ import { loadChallenges } from "@/lib/challenges/load";
 import { countResults, orderResults } from "@/lib/results";
 import { useSimulatorStore } from "@/lib/store";
 import { renderWithStore } from "@/test/render-with-store";
+import { TEST_TWIST, withTestTwist } from "@/test/twist-brief";
 import { VerificationPanel } from "./verification-panel";
 
 const store = () => useSimulatorStore.getState();
@@ -165,6 +166,81 @@ describe("VerificationPanel hints", () => {
     const html = render();
     expect(html).toContain("No client talks to the database");
     expect(html).toContain("Clients reach data through compute, never directly. Remove ");
+  });
+});
+
+describe("VerificationPanel twist (SPEC-brief-twist.md, C and D)", () => {
+  const linkShortener = challenges.find((c) => c.brief.id === "link-shortener")!;
+  const base = withTestTwist(linkShortener.brief);
+  const good = linkShortener.fixtures.find((f) => f.name === "good")!;
+  const OFFER = "The client has come back with a change";
+
+  /** The good design in the twisted challenge, as if loaded from a file, then run. */
+  function passStageOne() {
+    store().startChallenge(base);
+    const { nodes, edges, features } = buildDesign(base, good);
+    useSimulatorStore.setState({ nodes, edges, features });
+    store().runVerification();
+    expect(store().verification!.overall).not.toBe("fail");
+  }
+
+  beforeEach(() => store().loadDemo());
+
+  it("offers the twist after a passing run, by its title, without its summary", () => {
+    passStageOne();
+    const html = render();
+    expect(html).toContain(OFFER);
+    expect(html).toContain(TEST_TWIST.title);
+    expect(html).not.toContain(TEST_TWIST.summary);
+    expect(html).toMatch(/<button[^>]*>(?:(?!<\/button>)[\s\S])*Take on the change<\/button>/);
+  });
+
+  it("offers nothing before a run, after a failing run, or once the results are old", () => {
+    store().startChallenge(base);
+    expect(render()).not.toContain(OFFER);
+    store().runVerification();
+    expect(render()).not.toContain(OFFER);
+    passStageOne();
+    store().addComponent("vm");
+    expect(render()).not.toContain(OFFER);
+  });
+
+  it("offers nothing for a brief without a twist", () => {
+    loadFixture(linkShortener.brief, good);
+    store().runVerification();
+    expect(render()).not.toContain(OFFER);
+  });
+
+  it("asks for a new run once the change is taken, with no old results", () => {
+    passStageOne();
+    store().takeTwist();
+    const html = render();
+    expect(html).not.toContain(OFFER);
+    expect(html).toContain("Run again against the new requirements.");
+    expect(html).not.toContain("<li");
+    expect(html).not.toContain("Design changed since this run");
+  });
+
+  it("has a polite live region that announces the change", () => {
+    passStageOne();
+    expect(tagWithId(render(), "twist-announcement")).toContain('aria-live="polite"');
+    store().takeTwist();
+    expect(render()).toContain(`The client changed the brief: ${TEST_TWIST.title}`);
+  });
+
+  it("says when stage 2 has passed", () => {
+    passStageOne();
+    expect(render()).not.toContain("Stage 2 passed");
+    store().takeTwist();
+    store().runVerification();
+    expect(render()).not.toContain("Stage 2 passed");
+    // Stand in for a passing stage-2 design: the engine's numbers aren't what's tested here.
+    const v = store().verification!;
+    useSimulatorStore.setState({
+      verification: { ...v, overall: "pass", checks: v.checks.map((c) => ({ ...c, status: "pass" })) },
+      ruleResults: store().ruleResults!.map((r) => ({ ...r, status: "pass", fix: null })),
+    });
+    expect(render()).toContain("Stage 2 passed. That&#x27;s the whole brief.");
   });
 });
 

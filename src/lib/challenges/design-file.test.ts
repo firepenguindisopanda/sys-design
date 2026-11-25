@@ -1,20 +1,25 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { layoutByRole } from "@/lib/layout";
 import { runVerification } from "@/lib/simulation";
 import { useSimulatorStore, type SimNode } from "@/lib/store";
 import { generateDesign } from "@/test/gen-designs";
+import { withTestTwist } from "@/test/twist-brief";
 import { buildDesign } from "./design";
 import { exportDesignFile, importDesignFile, type DesignState, type LoadedDesign } from "./design-file";
 import { loadChallenges } from "./load";
 import { evaluateRules } from "./rules";
+import { applyTwist, baseBrief } from "./twist";
 import type { Brief } from "./types";
 
 const ROOT = path.resolve(__dirname, "../../../challenges");
 const challenges = loadChallenges(ROOT);
 const briefs = challenges.map((c) => c.brief);
-const all = challenges.flatMap((c) => c.fixtures.map((f) => ({ brief: c.brief, fixture: f })));
+// A twist fixture belongs to the stage-2 brief (SPEC-brief-twist.md, G).
+const all = challenges.flatMap((c) =>
+  c.fixtures.map((f) => ({ brief: f.stage ? applyTwist(c.brief) : c.brief, fixture: f })),
+);
 const linkShortener = briefs.find((b) => b.id === "link-shortener")!;
 
 function exportOrThrow(state: DesignState) {
@@ -64,9 +69,10 @@ describe("export then import", () => {
       const { text, fileName } = exportOrThrow(challengeState(brief, built));
       expect(fileName).toBe(`${brief.id}-design.yaml`);
 
-      // Imported from the sandbox: the file's `challenge` picks the brief.
+      // Imported from the sandbox: the file's `challenge` (and `stage`) picks the brief.
       const loaded = importOrThrow(text, null);
-      expect(loaded.brief).toBe(brief);
+      expect(loaded.brief).toEqual(brief);
+      expect(baseBrief(loaded.brief!)).toBe(baseBrief(brief));
       expect(loaded.nodes).toEqual(built.nodes);
       expect(loaded.edges).toEqual(built.edges);
       expect(loaded.features).toEqual(built.features);
@@ -282,5 +288,57 @@ describe("export problems", () => {
     expect(exportDesignFile(state)).toEqual({
       error: "sandbox-design.yaml: functionalRequirements[0].text: expected a non-empty string",
     });
+  });
+});
+
+describe("stage 2 in design files (SPEC-brief-twist.md, F)", () => {
+  const base = withTestTwist(linkShortener);
+  let stage2: Brief;
+  beforeAll(() => {
+    stage2 = applyTwist(base);
+  });
+  const twistBriefs = [base];
+  const good = all.find((x) => x.brief.id === "link-shortener" && x.fixture.name === "good")!;
+  const goodText = readFileSync(
+    path.resolve(ROOT, "link-shortener/fixtures/good.yaml"),
+    "utf8",
+  );
+
+  function importStage(text: string, current: string | null, stage: "twist" | null = null) {
+    return importDesignFile(text, "test.yaml", twistBriefs, current, stage);
+  }
+
+  it("writes stage: twist after the challenge, and reads it back into stage 2", () => {
+    const built = buildDesign(stage2, good.fixture);
+    const { text, fileName } = exportOrThrow(challengeState(stage2, built));
+    expect(fileName).toBe("link-shortener-design.yaml");
+    expect(text).toContain("challenge: link-shortener\nstage: twist\n");
+
+    const result = importStage(text, null);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.loaded.brief).toEqual(stage2);
+    expect(result.loaded.brief!.stage!.base).toBe(base);
+    expect(result.loaded.features).toEqual(built.features);
+    expect(result.loaded.functionalReqs.map((r) => r.featureId)).toContain("view-clicks");
+    expect(results(stage2, result.loaded)).toEqual(results(stage2, built));
+  });
+
+  it("writes no stage in stage 1, even for a brief with a twist", () => {
+    const { text } = exportOrThrow(challengeState(base, buildDesign(base, good.fixture)));
+    expect(text).not.toContain("stage:");
+  });
+
+  it("refuses stage: twist for a brief without a twist", () => {
+    const result = importDesignFile(`challenge: link-shortener\nstage: twist\n${goodText}`, "test.yaml", briefs, null);
+    expect(result).toEqual({ error: expect.stringMatching(/^test\.yaml: stage: .*no twist/) });
+  });
+
+  it("loads a fixture into the current stage", () => {
+    const one = importStage(goodText, "link-shortener", null);
+    const two = importStage(goodText, "link-shortener", "twist");
+    if ("error" in one || "error" in two) throw new Error("expected both to load");
+    expect(one.loaded.brief).toBe(base);
+    expect(two.loaded.brief!.stage!.base).toBe(base);
+    expect(two.loaded.features.find((f) => f.id === "view-clicks")?.placedOnNodeId).toBeNull();
   });
 });

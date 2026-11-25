@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { DesignState } from "@/lib/challenges/design-file";
+import { buildDesign } from "@/lib/challenges/design";
+import { applyTwist } from "@/lib/challenges/twist";
 import type { Brief } from "@/lib/challenges/types";
+import { withTestTwist } from "@/test/twist-brief";
 import { getEdgeData } from "@/lib/edges";
 import { useSimulatorStore, type SimNode } from "@/lib/store";
 import { briefById, briefs, challenges, fixtureDesign } from "@/test/loadsim-designs";
@@ -53,8 +56,8 @@ const pilots = challenges
 
 describe("hand-off round trip", () => {
   it.each(pilots)("%s/%s comes back in its challenge with the same design", (briefId, name) => {
-    const brief = briefById(briefId);
     const built = fixtureDesign(briefId, name);
+    const brief = built.brief;
     const storage = memoryStorage();
     expect(saveHandoff(challengeState(brief, built), storage)).toEqual({ ok: true });
     expect(storage.map.has(HANDOFF_KEY)).toBe(true);
@@ -72,6 +75,23 @@ describe("hand-off round trip", () => {
     const loaded = loadOrThrow(storage);
     expect(loaded.brief).toBeNull();
     expect(view(loaded)).toEqual(view(s));
+  });
+});
+
+describe("hand-off in stage 2 (SPEC-brief-twist.md, F)", () => {
+  it("brings a stage-2 design to the load page with the twist's load", () => {
+    const base = withTestTwist(briefById("link-shortener"));
+    const stage2 = applyTwist(base);
+    const good = challenges.find((c) => c.brief.id === "link-shortener")!.fixtures.find((f) => f.name === "good")!;
+    const built = buildDesign(stage2, good);
+    const storage = memoryStorage();
+    expect(saveHandoff(challengeState(stage2, { ...built, brief: stage2 }), storage)).toEqual({ ok: true });
+
+    const result = loadHandoff(storage, [base, ...briefs.filter((b) => b.id !== base.id)]);
+    if (!("loaded" in result)) throw new Error(`expected a design, got ${JSON.stringify(result)}`);
+    expect(result.loaded.brief!.stage!.base).toBe(base);
+    expect(result.loaded.brief!.load!.features!["view-clicks"]).toEqual({ writeShare: 0, dbMs: 4 });
+    expect(result.loaded.features.map((f) => f.id)).toContain("view-clicks");
   });
 });
 
