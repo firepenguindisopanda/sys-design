@@ -105,22 +105,66 @@ shortener's `brief.yaml` for the check, then reverted.
 - **Pre-existing, not from this change:** going back from `/simulate` logs React's "script
   tag while rendering" error for the early-click script in `src/app/page.tsx`.
 
-## Task 6: Pilot, `link-shortener` ("Click counts after all")
+## Task 6: Pilot, `link-shortener` ("Click counts after all") (done 2026-11-25)
 
-- [ ] Probe first: with `backgroundWorkMs` on `redirect`, `good.yaml` fails latency, and
-  `good.yaml` plus a queue and a worker passes. If it doesn't, stop and record a finding.
-  The good design answers in 31 ms against 70, so the slow work needs to be well over
-  40 ms to bite clearly: 40 ms only reaches 71.
-- [ ] The `twist` block, with the new `view-clicks` requirement and any rule the engine
-  can't see.
-- [ ] `twist-good.yaml`; `twist-bad-more-instances.yaml`; `twist-bad-click-in-request.yaml`
-  (or other single flaws the probe shows).
-- [ ] A `load` override calibrated with `LOADSIM_PROBE`; record the numbers here.
-- [ ] Check the loops over every fixture that pass `c.brief` on to something other than
-  `buildDesign` (the load probe, `readiness.test.ts`, the stress invariants,
-  `graph.test.ts`). Give them the stage-2 brief for twist fixtures.
+- [x] Probe first. `backgroundWorkMs: 100` on `redirect`: the story is that an
+  announcement's clicks all update one count row, so each waits for it. `good.yaml`
+  against the twist reaches 131 ms against 70; with a queue and a worker, 31 ms.
+- [x] The `twist` block:
+  - `view-clicks` (30 rpm, on compute);
+  - the budget goes from $275 to $300, because the queue and worker cost money;
+  - `outOfScope` keeps analytics beyond a count;
+  - two reflection questions (the worker down for an hour, and how stale a count can
+    be);
+  - one rule the engine can't see, `clicks-stored` (`task_worker → database`).
+- [x] Fixtures:
+  - `twist-good`: both instances → `clicks` queue → `counter` worker (concurrency 12) →
+    `db`. Result: 31 ms, $287/mo.
+  - `twist-bad-bigger-server`: 8 vCPU on Redirect's instance. Fails latency and
+    `clicks-stored`.
+  - `twist-bad-queue-no-worker`: fails latency and `clicks-stored`, and warns
+    `topo-queue`.
+  - `twist-bad-worker-no-db`: fails `clicks-stored` only.
+  - `good.yaml` against the twist fails placement, latency, throughput and
+    `clicks-stored`.
+- [x] Load: no `slowMs`, so the slow work is the 100 ms of `backgroundWorkMs`; plus
+  `view-clicks: { writeShare: 0, dbMs: 4 }`. `LOADSIM_PROBE` (100,000 requests over
+  1,200 s, spike):
+  - `good` against the twist: p50 142 ms and p95 162 ms (stage 1 was 55 and 67 ms), and
+    2,326 failed because View clicks is unplaced;
+  - `twist-good`: all served, p50 56 ms and p95 63 ms. The counter peaks at 136% during
+    the spike, the queue peaks at 12,923 jobs and is empty by 8:16, and jobs take p50
+    18 s. That lag is what the second reflection question asks about. With the default
+    concurrency of 4 the counter ran at 408%;
+  - `twist-bad-bigger-server`: p50 142 ms;
+  - `twist-bad-queue-no-worker`: 97,674 jobs never done.
+- [x] The fixture loops:
+  - the load probe, `graph.test.ts`, `model.test.ts`, the stress suite and
+    `verification-panel.test.tsx` now take `fixtureBrief(c.brief, f)`;
+  - `readiness.test.ts`, `design.test.ts` and `config-limits.test.ts` only call
+    `buildDesign`, which already applies the twist.
+- [x] The engine probe also runs `good.yaml` against the twist, as "good (twist)", and so
+  does the load probe. The load probe gets a 60 s timeout: running beside `npm test`, it
+  went over the default 5 s.
+- [x] Tests that used the link shortener as their brief with no twist now use
+  `withoutTwist(brief)` (`src/test/twist-brief.ts`). The fixture import test compares a
+  stage-2 brief by value, since `applyTwist` makes a new one on each import.
 
-**Verify:** the G rules in `tests/challenges.test.ts` and calibration pass. One commit.
+**Found in passing (load model, not changed):**
+- Compute instances behind one load balancer are a single pool, so every instance needs
+  the queue edge. With only `api-2 → clicks`, half the redirects waited inline.
+- Once a feature hands its slow work to a queue, its read path (cache, then database)
+  isn't modelled.
+- An unplaced feature's failure appears once per client, with the same text.
+
+**Result:** `npm test` 2,022 passed, 32 skipped. `tsc`, lint and build are clean. Both
+probes for stage 1 are identical to before this task (only rows added). Browser (dev
+server):
+- `good` passed stage 1 and offered "Click counts after all";
+- after taking the change, it failed placement, latency and throughput, with one hidden
+  check;
+- importing `twist-good` into stage 2 passed all 14 checks: "Stage 2 passed";
+- no console errors.
 
 ## Task 7: Pilot, `course-registration` ("Tell me when I'm in")
 

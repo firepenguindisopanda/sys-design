@@ -50,3 +50,10 @@ export function withTestTwist(brief: Brief): Brief {
 export function rawTestTwist(): Record<string, unknown> {
   return JSON.parse(JSON.stringify(TEST_TWIST, (k, v) => (k === "protocols" ? undefined : v)));
 }
+
+/** The brief with no twist at all, for the cases that need a brief without one. */
+export function withoutTwist(brief: Brief): Brief {
+  const copy = { ...brief };
+  delete copy.twist;
+  return copy;
+}

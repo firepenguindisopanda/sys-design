@@ -1,11 +1,12 @@
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildDesign } from "@/lib/challenges/design";
+import { fixtureBrief } from "@/lib/challenges/twist";
 import { loadChallenges } from "@/lib/challenges/load";
 import { countResults, orderResults } from "@/lib/results";
 import { useSimulatorStore } from "@/lib/store";
 import { renderWithStore } from "@/test/render-with-store";
-import { TEST_TWIST, withTestTwist } from "@/test/twist-brief";
+import { TEST_TWIST, withTestTwist, withoutTwist } from "@/test/twist-brief";
 import { VerificationPanel } from "./verification-panel";
 
 const store = () => useSimulatorStore.getState();
@@ -69,7 +70,7 @@ describe("VerificationPanel", () => {
 
   it("shows the passes, with no toggle, when everything passes", () => {
     const passing = challenges
-      .flatMap((c) => c.fixtures.map((f) => ({ brief: c.brief, fixture: f })))
+      .flatMap((c) => c.fixtures.map((f) => ({ brief: fixtureBrief(c.brief, f), fixture: f })))
       .find(({ brief, fixture }) => {
         loadFixture(brief, fixture);
         store().runVerification();
@@ -206,7 +207,7 @@ describe("VerificationPanel twist (SPEC-brief-twist.md, C and D)", () => {
   });
 
   it("offers nothing for a brief without a twist", () => {
-    loadFixture(linkShortener.brief, good);
+    loadFixture(withoutTwist(linkShortener.brief), good);
     store().runVerification();
     expect(render()).not.toContain(OFFER);
   });

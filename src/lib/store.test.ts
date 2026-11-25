@@ -7,7 +7,7 @@ import { loadChallenges } from "./challenges/load";
 import { runFixture } from "./challenges/run";
 import { getEdgeData } from "./edges";
 import { layoutByRole } from "./layout";
-import { TEST_TWIST, withTestTwist } from "@/test/twist-brief";
+import { TEST_TWIST, withTestTwist, withoutTwist } from "@/test/twist-brief";
 import { twistOffered, useSimulatorStore } from "./store";
 
 const store = () => useSimulatorStore.getState();
@@ -891,7 +891,7 @@ describe("twist (SPEC-brief-twist.md, C and D)", () => {
       [
         "for a brief without a twist",
         () => {
-          open(`challenge: link-shortener\n${goodText}`, [brief]);
+          open(`challenge: link-shortener\n${goodText}`, [withoutTwist(brief)]);
           store().runVerification();
         },
       ],
@@ -998,7 +998,7 @@ describe("twist (SPEC-brief-twist.md, C and D)", () => {
     it("does nothing in the sandbox, without a twist, or in stage 2", () => {
       for (const setUp of [
         () => store().loadDemo(),
-        () => store().startChallenge(brief),
+        () => store().startChallenge(withoutTwist(brief)),
         () => {
           passStageOne();
           store().takeTwist();

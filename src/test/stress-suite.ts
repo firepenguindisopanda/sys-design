@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildDesign } from "@/lib/challenges/design";
+import { fixtureBrief } from "@/lib/challenges/twist";
 import { challenges } from "./loadsim-designs";
 import { generateDesign } from "./gen-designs";
 import { brokenInvariants } from "./invariants";
@@ -30,7 +31,7 @@ export function fixtureInvariants(part: 0 | 1) {
       .flatMap((c) => c.fixtures.map((f) => [`${c.brief.id}/${f.name}`, c, f] as const));
 
     it.each(cases)("%s keeps every invariant", (name, challenge, fixture) => {
-      expect(brokenInvariants(buildDesign(challenge.brief, fixture), challenge.brief), name).toEqual([]);
+      expect(brokenInvariants(buildDesign(challenge.brief, fixture), fixtureBrief(challenge.brief, fixture)), name).toEqual([]);
     }, TIMEOUT);
   });
 }

@@ -5,7 +5,7 @@ import { layoutByRole } from "@/lib/layout";
 import { runVerification } from "@/lib/simulation";
 import { useSimulatorStore, type SimNode } from "@/lib/store";
 import { generateDesign } from "@/test/gen-designs";
-import { withTestTwist } from "@/test/twist-brief";
+import { withTestTwist, withoutTwist } from "@/test/twist-brief";
 import { buildDesign } from "./design";
 import { exportDesignFile, importDesignFile, type DesignState, type LoadedDesign } from "./design-file";
 import { loadChallenges } from "./load";
@@ -187,7 +187,9 @@ describe("importing fixture files", () => {
     (_, { brief, fixture }) => {
       const text = readFileSync(path.join(ROOT, brief.id, "fixtures", `${fixture.name}.yaml`), "utf8");
       const loaded = importOrThrow(text, brief.id);
-      expect(loaded.brief).toBe(brief);
+      // applyTwist makes a new stage-2 brief on each import, so that one is compared by value.
+      if (fixture.stage) expect(loaded.brief).toEqual(brief);
+      else expect(loaded.brief).toBe(brief);
       const built = buildDesign(brief, fixture);
       expect(withoutPosition(loaded.nodes)).toEqual(withoutPosition(built.nodes));
       expect(loaded.edges).toEqual(built.edges);
@@ -329,7 +331,7 @@ describe("stage 2 in design files (SPEC-brief-twist.md, F)", () => {
   });
 
   it("refuses stage: twist for a brief without a twist", () => {
-    const result = importDesignFile(`challenge: link-shortener\nstage: twist\n${goodText}`, "test.yaml", briefs, null);
+    const result = importDesignFile(`challenge: link-shortener\nstage: twist\n${goodText}`, "test.yaml", [withoutTwist(linkShortener)], null);
     expect(result).toEqual({ error: expect.stringMatching(/^test\.yaml: stage: .*no twist/) });
   });
 

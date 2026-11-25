@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { TEST_TWIST, withTestTwist } from "@/test/twist-brief";
+import { TEST_TWIST, withTestTwist, withoutTwist } from "@/test/twist-brief";
 import { buildDesign } from "./design";
 import { loadChallenges } from "./load";
 import { runFixture } from "./run";
@@ -102,7 +102,7 @@ describe("applyTwist (SPEC-brief-twist.md, B)", () => {
   });
 
   it("refuses a brief without a twist, and a brief already in stage 2", () => {
-    expect(() => applyTwist(linkShortener)).toThrow(/no twist/);
+    expect(() => applyTwist(withoutTwist(linkShortener))).toThrow(/no twist/);
     expect(() => applyTwist(twisted)).toThrow(/no twist/);
   });
 });

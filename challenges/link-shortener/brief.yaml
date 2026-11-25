@@ -78,3 +78,46 @@ reflection:
   - How do you generate unique short codes without a single central counter?
   - What happens to redirect latency right after the cache restarts empty?
   - Should a redirect be cached by the browser (301) or not (302)? What do you lose either way?
+
+twist:
+  title: Click counts after all
+  summary: >-
+    Lecturers want to know whether students opened the recording or the form, so
+    click counts are back in scope, as one count per link. Every redirect now records
+    a click. When an announcement goes out, hundreds of students open the same link
+    at once and all their clicks update that link's one count row, so recording a
+    click waits about 100 ms for the row. Staff also want to see the counts for
+    their links. The department adds $25 a month to the budget to pay for it.
+  outOfScope:
+    - click analytics beyond a count per link (who clicked, when, from where)
+    - custom domains
+    - QR codes
+    - link expiry
+  features:
+    redirect: { backgroundWorkMs: 100 }
+  nfr:
+    maxMonthlyCostUsd: 300
+  functionalRequirements:
+    - id: view-clicks
+      text: A staff member sees how many times each of their links was opened.
+      feature:
+        name: View clicks
+        description: Read the click counts for the staff member's links.
+        resources: { memoryGb: 0.5, vcpus: 0.5, storageGb: 0.5 }
+        targetRpm: 30
+        computeMsPerRequest: 10
+  rules:
+    - id: clicks-stored
+      title: Clicks stored in the database
+      type: edge
+      mode: required
+      from: task_worker
+      to: database
+      severity: fail
+      why: The worker that takes clicks off the queue records them in the database, where the counts are read from.
+  load:
+    features:
+      view-clicks: { writeShare: 0, dbMs: 4 }
+  reflection:
+    - If the click worker is down for an hour, what do the counts show, and what happens to the clicks?
+    - A count recorded through a queue can lag behind. How far behind can it be before a lecturer notices?

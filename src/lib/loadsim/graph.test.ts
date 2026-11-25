@@ -1,6 +1,7 @@
 import type { Edge } from "@xyflow/react";
 import { describe, expect, it } from "vitest";
 import { buildDesign } from "@/lib/challenges/design";
+import { fixtureBrief } from "@/lib/challenges/twist";
 import type { Brief } from "@/lib/challenges/types";
 import { useSimulatorStore } from "@/lib/store";
 import type { FeatureBlock } from "@/lib/types";
@@ -560,7 +561,7 @@ describe("route budget", () => {
   // second build through.
   it("counts every step exactly", () => {
     const designs: [string, { nodes: SimNode[]; edges: Edge[]; features: FeatureBlock[] }, Brief | null][] = [
-      ...challenges.flatMap((c) => c.fixtures.map((f) => [`${c.brief.id}/${f.name}`, buildDesign(c.brief, f), c.brief] as [string, ReturnType<typeof buildDesign>, Brief])),
+      ...challenges.flatMap((c) => c.fixtures.map((f) => [`${c.brief.id}/${f.name}`, buildDesign(c.brief, f), fixtureBrief(c.brief, f)] as [string, ReturnType<typeof buildDesign>, Brief])),
       ...(["loadDemo", "loadFanInDemo"] as const).map((load): [string, ReturnType<typeof buildDesign>, null] => {
         useSimulatorStore.getState()[load]();
         const s = useSimulatorStore.getState();

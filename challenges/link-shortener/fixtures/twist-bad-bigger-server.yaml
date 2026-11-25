@@ -1,0 +1,29 @@
+description: >-
+  The good design with a much bigger server for Redirect, and the click still
+  recorded inside the request. A bigger server doesn't make the count row any less
+  busy, so every redirect still waits for it.
+stage: twist
+design:
+  nodes:
+    - { id: phone, kind: mobile, label: Student phone }
+    - { id: lab-pc, kind: desktop, label: Lab machine }
+    - { id: lb, kind: load_balancer }
+    - { id: api-1, kind: paas, label: Link API 1 }
+    - { id: api-2, kind: paas, label: Link API 2, config: { capacity: { vcpus: 8, memoryGb: 16 } } }
+    - { id: cache, kind: cache, label: Link cache, config: { memoryGb: 6 } }
+    - { id: db, kind: database, label: Links DB, config: { replicas: 2 } }
+  edges:
+    - phone -> lb : http
+    - lab-pc -> lb : http
+    - lb -> api-1 : http
+    - lb -> api-2 : http
+    - api-1 -> cache : db
+    - api-2 -> cache : db
+    - api-1 -> db : db
+    - api-2 -> db : db
+  placements:
+    create-link: api-1
+    redirect: api-2
+    view-clicks: api-1
+expect:
+  fails: [nfr-latency, clicks-stored]

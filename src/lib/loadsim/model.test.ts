@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { challenges, design, fixtureDesign, requirement, runDesign } from "@/test/loadsim-designs";
 import { buildDesign } from "@/lib/challenges/design";
+import { fixtureBrief } from "@/lib/challenges/twist";
 import { queueingFactor } from "./model";
 import { defaultScenario } from "./scenario";
 import type { PathStep, Scenario } from "./types";
@@ -22,7 +23,7 @@ function singleVm(vcpus: number) {
 
 describe("conservation", () => {
   const cases = challenges.flatMap((c) =>
-    c.fixtures.map((f) => [`${c.brief.id}/${f.name}`, c.brief, f] as const),
+    c.fixtures.map((f) => [`${c.brief.id}/${f.name}`, fixtureBrief(c.brief, f), f] as const),
   );
 
   it.each(cases)("%s: served + failed = requests", (_, brief, fixture) => {

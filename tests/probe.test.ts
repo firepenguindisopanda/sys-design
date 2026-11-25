@@ -2,13 +2,18 @@ import path from "node:path";
 import { it } from "vitest";
 import { loadChallenges } from "@/lib/challenges/load";
 import { runFixture } from "@/lib/challenges/run";
+import type { Fixture } from "@/lib/challenges/types";
 
 // Authoring aid, skipped by default. Prints engine estimates and every
 // non-passing check for each fixture, to calibrate a brief's NFRs:
 //   PROBE=1 npx vitest run tests/probe.test.ts --reporter=verbose
+// For a brief with a twist, good.yaml is also run against the twist, as
+// "good (twist)", to show which checks force the change.
 it.runIf(process.env.PROBE)("print fixture estimates", () => {
   for (const { brief, fixtures } of loadChallenges(path.resolve(__dirname, "../challenges"))) {
-    for (const fixture of fixtures) {
+    const good = fixtures.find((f) => f.name === "good");
+    const twisted: Fixture[] = brief.twist && good ? [{ ...good, name: "good (twist)", stage: "twist" }] : [];
+    for (const fixture of [...fixtures, ...twisted]) {
       const { verification: v, statuses, mismatches } = runFixture(brief, fixture);
       console.log(
         `\n${brief.id}/${fixture.name}: latency ${v.estimatedLatencyMs} ms, ` +
