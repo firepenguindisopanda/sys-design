@@ -83,6 +83,11 @@ export type FlowGraph = {
   classes: FlowClass[];
   notSimulated: NotSimulated[];
   notes: string[];
+  /**
+   * Polled features (`polledFeatures`, SPEC-loadsim-polling.md): each one's requests are
+   * multiplied by `pollingRpm / targetRpm`. Only polled features appear.
+   */
+  polled: Record<string, number>;
 };
 
 /** Request counts for one step, not rates; divide by `dtSeconds` for req/s. */

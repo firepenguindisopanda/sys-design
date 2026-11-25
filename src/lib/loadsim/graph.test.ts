@@ -395,23 +395,26 @@ describe("what isn't simulated yet", () => {
     expect(ids(graphOf(built))).toEqual(["desktop->db", "vm->desktop"]);
   });
 
-  it("names features whose polling or files aren't simulated, but not their slow work", () => {
-    // SPEC-loadsim-cascades.md: slow work inside the request is simulated now.
+  it("names features whose files aren't simulated, but not their slow work or polling", () => {
+    // SPEC-loadsim-cascades.md: slow work inside the request is simulated now, and
+    // SPEC-loadsim-polling.md: so is polling.
     const built = design(
       [
         requirement("grade", { targetRpm: 60, computeMsPerRequest: 10, backgroundWorkMs: 3000 }),
         requirement("watch", { targetRpm: 60, computeMsPerRequest: 10, backgroundWorkMs: 3000, pollingRpm: 120 }),
+        requirement("photos", { targetRpm: 60, computeMsPerRequest: 10, pollingRpm: 120, fileRpm: 30 }),
       ],
       [
         ["desktop", "desktop"],
         ["vm", "vm"],
       ],
       ["desktop -> vm : http"],
-      { grade: "vm", watch: "vm" },
+      { grade: "vm", watch: "vm", photos: "vm" },
     );
     const g = graphOf(built);
-    expect(ids(g)).toEqual(["watch"]);
-    expect(g.notSimulated.find((n) => n.id === "watch")?.text).toBe("watch: its polling isn't simulated yet.");
+    expect(ids(g)).toEqual(["photos"]);
+    expect(g.notSimulated.find((n) => n.id === "photos")?.text).toBe("photos: its file requests aren't simulated yet.");
+    expect(g.polled).toEqual({ watch: 2, photos: 2 });
   });
 });
 

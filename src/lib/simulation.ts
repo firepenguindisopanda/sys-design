@@ -6,6 +6,7 @@ import {
   isComputeKind,
 } from "./catalog";
 import { getEdgeData } from "./edges";
+import { polledFeatures } from "./polling";
 import { outgoingNeighbours, reachableNodeIds, requestRoots } from "./reachability";
 import type {
   CheckStatus,
@@ -289,34 +290,6 @@ function filesFromStore(edges: Edge[], byId: Map<string, SimNode>): boolean {
       isClientKind(kind(e.source)) &&
       (kind(e.target) === "static_hosting" ||
         (kind(e.target) === "cdn" && edges.some((o) => o.source === e.target && isStore(o.target)))),
-  );
-}
-
-/**
- * True when the node pushes to a client: SSE or Web Push to it, or a WebSocket with it,
- * directly or through a load balancer.
- */
-function pushesToClients(nodeId: string, edges: Edge[], byId: Map<string, SimNode>): boolean {
-  const kind = (id: string) => byId.get(id)?.data.componentKind ?? "";
-  const socketPeers = (id: string) =>
-    edges
-      .filter((e) => getEdgeData(e).protocol === "websocket" && (e.source === id || e.target === id))
-      .map((e) => (e.source === id ? e.target : e.source));
-  const pushes = edges.some((e) => {
-    const { protocol } = getEdgeData(e);
-    return (
-      (protocol === "sse" || protocol === "web_push") &&
-      e.source === nodeId &&
-      isClientKind(kind(e.target))
-    );
-  });
-  return (
-    pushes ||
-    socketPeers(nodeId).some(
-      (peer) =>
-        isClientKind(kind(peer)) ||
-        (kind(peer) === "load_balancer" && socketPeers(peer).some((c) => isClientKind(kind(c)))),
-    )
   );
 }
 
@@ -790,9 +763,7 @@ export function runVerification(
   const inline = placedFeatures.filter(
     (f) => f.backgroundWorkMs && !handsOffWork(f.placedOnNodeId!, edges, byId),
   );
-  const polled = placedFeatures.filter(
-    (f) => f.pollingRpm && !pushesToClients(f.placedOnNodeId!, edges, byId),
-  );
+  const polled = polledFeatures(nodes, edges, placedFeatures);
   const fileServed = filesFromStore(edges, byId) ? [] : placedFeatures.filter((f) => f.fileRpm);
   const inlineMs = Math.max(0, ...inline.map((f) => f.backgroundWorkMs!));
 

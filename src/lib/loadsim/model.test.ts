@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { challenges, design, fixtureDesign, requirement, runDesign } from "@/test/loadsim-designs";
 import { buildDesign } from "@/lib/challenges/design";
 import { fixtureBrief } from "@/lib/challenges/twist";
+import { isComputeKind } from "@/lib/catalog";
+import { runVerification } from "@/lib/simulation";
 import { queueingFactor } from "./model";
 import { defaultScenario } from "./scenario";
 import type { PathStep, Scenario } from "./types";
@@ -396,5 +398,86 @@ describe("cost depends on steps, not requests", () => {
     const big = runDesign(singleVm(64), { requests: 1_000_000, windowSeconds: 600, shape: "steady" });
     expect(performance.now() - started).toBeLessThan(2_000);
     expect(big.frames.length).toBe(small.frames.length);
+  });
+});
+
+describe("polling (SPEC-loadsim-polling.md)", () => {
+  const steady: Scenario = { requests: 12_000, windowSeconds: 1200, shape: "steady" };
+  const reqs = (extra: Record<string, unknown> = {}) => [
+    requirement("watch", { targetRpm: 100, computeMsPerRequest: 5, pollingRpm: 400, ...stateless, ...extra }),
+    requirement("browse", { targetRpm: 100, computeMsPerRequest: 5, ...stateless }),
+  ];
+  /** One VM per feature, so each VM's served count is its feature's. */
+  const twoVms = (edges: string[] = [], placements: Record<string, string> = { watch: "vm-w", browse: "vm-b" }, extra = {}) =>
+    design(
+      reqs(extra),
+      [
+        ["phone", "mobile"],
+        ["vm-w", "vm"],
+        ["vm-b", "vm"],
+      ],
+      ["phone -> vm-w : http", "phone -> vm-b : http", ...edges],
+      placements,
+    );
+
+  it("sends a polled feature's requests at pollingRpm / targetRpm times, on top", () => {
+    const polled = runDesign(twoVms(), steady).summary;
+    const pushed = runDesign(twoVms(["vm-w -> phone : sse"]), steady).summary;
+    expect(pushed.requests).toBe(12_000);
+    expect(polled.requests).toBeCloseTo(30_000, 6);
+    expect(polled.perNode["vm-w"].served).toBeCloseTo(4 * pushed.perNode["vm-w"].served, 6);
+    expect(polled.perNode["vm-b"].served).toBeCloseTo(pushed.perNode["vm-b"].served, 6);
+    expect(Math.abs(polled.served + polled.failed - polled.requests)).toBeLessThan(0.5);
+  });
+
+  it("says how many requests polling added, in the engine's words", () => {
+    const { notes } = runDesign(twoVms(), steady).summary;
+    expect(notes).toContain(
+      "watch isn't pushed to clients, so they poll: 400 req/min instead of 100, adding 18,000 requests to the 12,000. Push updates over SSE or a WebSocket.",
+    );
+    expect(runDesign(twoVms(["vm-w -> phone : sse"]), steady).summary.notes.join(" ")).not.toContain("poll");
+  });
+
+  it("fails an unplaced polled feature at its own rate", () => {
+    const s = runDesign(twoVms([], { browse: "vm-b" }), steady).summary;
+    expect(s.requests).toBe(12_000);
+    expect(s.failed).toBeCloseTo(6_000, 6);
+  });
+
+  it("no longer lists polling as not simulated, and still lists files", () => {
+    const texts = (d: ReturnType<typeof twoVms>) => runDesign(d, steady).summary.notSimulated.map((n) => n.text).join(" ");
+    expect(texts(twoVms())).not.toContain("polling");
+    expect(texts(twoVms([], undefined, { fileRpm: 50 }))).toContain("watch: its file requests aren't simulated yet.");
+  });
+
+  it.each(challenges.flatMap((c) => c.fixtures.map((f) => [`${c.brief.id}/${f.name}`, c.brief.id, f.name] as const)))(
+    "%s: polls exactly the features the engine says poll",
+    (_, briefId, fixtureName) => {
+      const { brief, ...built } = fixtureDesign(briefId, fixtureName);
+      const detail = runVerification(built.nodes, built.edges, built.features, built.nfr).checks.find((c) => c.id === "nfr-throughput")?.detail ?? "";
+      const engine = [...detail.matchAll(/([^.]+?) isn't pushed to clients/g)].map((m) => m[1].trim()).sort();
+      const run = runDesign(built, defaultScenario(brief), { brief });
+      const model = Object.keys(run.graph.polled).map((id) => built.features.find((f) => f.id === id)!.name).sort();
+      expect(model).toEqual(engine);
+    },
+  );
+
+  // The pilots: each polled design is busier than the design that pushes.
+  it.each([
+    ["club-auction", "bad-polling", "good"],
+    ["shuttle-tracker", "bad-polling", "good"],
+    ["chat-app", "bad-http-polling", "good"],
+    ["course-registration", "twist-bad-polling", "twist-good"],
+  ])("%s: %s sends more and works the compute harder than %s", (briefId, polledName, pushedName) => {
+    const peakCompute = (name: string) => {
+      const { brief, ...built } = fixtureDesign(briefId, name);
+      const s = runDesign(built, defaultScenario(brief), { brief }).summary;
+      const compute = built.nodes.filter((n) => isComputeKind(n.data.componentKind)).map((n) => s.perNode[n.id].peakUtilisation);
+      return { requests: s.requests, peak: Math.max(...compute) };
+    };
+    const polled = peakCompute(polledName);
+    const pushed = peakCompute(pushedName);
+    expect(polled.requests).toBeGreaterThan(pushed.requests);
+    expect(polled.peak).toBeGreaterThan(pushed.peak);
   });
 });

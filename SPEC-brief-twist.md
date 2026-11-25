@@ -7,9 +7,10 @@ Status: **approved** (2026-11-25) with every open question's recommendation:
 - a one-line "Stage 2 passed" note.
 
 **Built** (2026-11-25), T1–T8 on `feat/brief-twist`, with both pilots (`link-shortener`,
-`course-registration`). One part of G isn't met: the load model doesn't simulate polling
-yet, so `course-registration`'s polling design looks the same on the load page as the
-pushed one. Only the engine catches it. See `tasks/brief-twist/todo.md` (T7).
+`course-registration`). At first, one part of G wasn't met: the load model didn't
+simulate polling, so `course-registration`'s polling design looked the same on the load
+page as the pushed one. [SPEC-loadsim-polling.md](SPEC-loadsim-polling.md) closed that
+gap: the polling design now saturates both instances and fails 7,082 requests.
 
 Plan: [tasks/brief-twist/plan.md](tasks/brief-twist/plan.md). Module id `brief-twist`.
 Branch: `feat/brief-twist`, from `main` (`ac70662`). Comes out of

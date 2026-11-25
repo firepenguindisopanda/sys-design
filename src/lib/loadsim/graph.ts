@@ -1,6 +1,7 @@
 import type { Edge } from "@xyflow/react";
 import { isClientKind, isComputeKind } from "@/lib/catalog";
 import { PROTOCOL_META, getEdgeData } from "@/lib/edges";
+import { polledFeatures } from "@/lib/polling";
 import type { DatabaseConfig, FeatureBlock } from "@/lib/types";
 import { CAPACITY, ROUTE_BUDGET } from "./capacities";
 import type { FeatureLoads, FlowClass, FlowGraph, NotSimulated, Op, PathStep, SimNode } from "./types";
@@ -358,6 +359,7 @@ export function buildFlowGraph(
     classes,
     notSimulated: notSimulated(nodes, edges, features, carrying, simulatedApis(apiCallers, loads)),
     notes: [...roleNotes, ...dataNotes, ...workerNotes],
+    polled: Object.fromEntries(polledFeatures(nodes, edges, features).map((f) => [f.id, f.pollingRpm! / Math.max(1, f.targetRpm)])),
   };
 }
 
@@ -438,14 +440,9 @@ function notSimulated(
   }
 
   // Slow work is simulated: queued by the queues module, inline by SPEC-loadsim-cascades.md.
+  // Polling is too (SPEC-loadsim-polling.md); file requests aren't yet.
   for (const f of features) {
-    const parts = [
-      f.pollingRpm ? "polling" : null,
-      f.fileRpm ? "file requests" : null,
-    ].filter((p): p is string => p !== null);
-    if (parts.length === 0) continue;
-    const verb = parts.length === 1 ? "isn't" : "aren't";
-    list.push({ id: f.id, text: `${f.name}: its ${parts.join(", ")} ${verb} simulated yet.` });
+    if (f.fileRpm) list.push({ id: f.id, text: `${f.name}: its file requests aren't simulated yet.` });
   }
 
   return list.sort((a, b) => a.id.localeCompare(b.id));

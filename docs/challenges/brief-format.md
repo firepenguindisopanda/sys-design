@@ -84,7 +84,11 @@ shortcut:
   that has one. A polled feature counts `pollingRpm` instead of `targetRpm` in the
   throughput target, and `nfr-throughput` names it. Work it out from the scenario: for
   example, 300 phones asking every 5 seconds is 3600 req/min. Check that the polling
-  design's capacity falls short of the new target.
+  design's capacity falls short of the new target. On the load page, a polled feature
+  sends `pollingRpm / targetRpm` times its requests, on top of the scenario's
+  `requests`, and a note says how many polling added (`SPEC-loadsim-polling.md`). How
+  much that hurts depends on what each poll costs, so a cheap lookup may only make the
+  instances busier.
 - **`fileRpm`:** the servers serve the files unless some client has an edge to static
   hosting, or to a CDN that has an edge to static hosting or object storage. This is
   checked once for the whole design. A CDN in front of the API or a database doesn't
@@ -431,8 +435,9 @@ For a brief with a twist, the tests also check that the twist bites:
 
 Both probes also run `good.yaml` against stage 2, as `good (twist)`, so you can see which
 checks force the change. On the load page, `good.yaml` should struggle under stage 2 where
-it fails the engine. That isn't always possible yet: the load model doesn't simulate
-polling, so for `course-registration` only the engine shows the polling design failing.
+it fails the engine. For `course-registration`, a design that adds Enrolment result
+without pushing it saturates both API instances and fails 7,082 requests, while
+`twist-good` serves them all.
 
 ### expect
 

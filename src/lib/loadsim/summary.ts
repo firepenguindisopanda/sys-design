@@ -5,7 +5,10 @@ import type { FailureGroup, FlowGraph, NodeSummary, OutageSummary, QueueSummary,
 
 /** What the model counted over a run, for the summary. */
 export type Tally = {
+  /** The scenario's requests plus what polling added */
   requests: number;
+  /** What polling added, by polled feature, in graph order (SPEC-loadsim-polling.md) */
+  polling: { featureId: string; extra: number }[];
   served: number;
   failures: FailureGroup[];
   /** Latency in ms (rounded to 0.1) → requests answered in that time */
@@ -256,6 +259,16 @@ export function buildSummary(
       return `${label(id)} peaked at ${pct(now)}% busy, mostly with ${featureName(topReader(id)!)} reads. A cache in front would bring it to about ${pct(withCache)}%.`;
     });
 
+  // Polled features, in the engine's words, with what their polling added (SPEC-loadsim-polling.md).
+  const base = tally.requests - tally.polling.reduce((s, p) => s + p.extra, 0);
+  const pollingNotes = tally.polling.map(({ featureId, extra }) => {
+    const f = features.find((x) => x.id === featureId)!;
+    return (
+      `${f.name} isn't pushed to clients, so they poll: ${count(f.pollingRpm!)} req/min instead of ${count(f.targetRpm)}, ` +
+      `adding ${count(extra)} requests to the ${count(base)}. Push updates over SSE or a WebSocket.`
+    );
+  });
+
   const failed = tally.failures.reduce((s, f) => s + f.count, 0);
   const outages: OutageSummary[] = tally.outages.map((o) => ({
     nodeId: o.nodeId,
@@ -305,6 +318,7 @@ export function buildSummary(
     notes: [
       ...outages.map((o) => o.note),
       ...graph.notes,
+      ...pollingNotes,
       ...cascadeNotes(tally, label, featureName, features),
       ...cacheNotes,
       ...(tally.jobs ? queueNotes(tally.jobs, label) : []),

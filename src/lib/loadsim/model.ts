@@ -126,13 +126,20 @@ export function simulateLoad({ nodes, edges, features, scenario, loads, outages 
   // Clients that send requests; receivers and off-the-model clients have no classes.
   const senders = new Set(graph.classes.map((c) => c.clientId)).size;
 
-  // Each class's share of every request.
+  // Each class's share of every request. A polled feature's classes send pollingRpm /
+  // targetRpm times as many, on top of the scenario's requests (SPEC-loadsim-polling.md).
   const classShare = graph.classes.map((c) => {
     const load = loads[c.featureId];
     if (!load) return 0;
     const hasWrites = graph.classes.some((o) => o.clientId === c.clientId && o.featureId === c.featureId && o.op === "write");
     const opShare = !hasWrites ? 1 : c.op === "write" ? load.writeShare : 1 - load.writeShare;
-    return (load.share * opShare) / senders;
+    return (load.share * opShare * (graph.polled[c.featureId] ?? 1)) / senders;
+  });
+  // What polling adds, by feature, as a share of the scenario's requests.
+  const pollingShare: Record<string, number> = {};
+  graph.classes.forEach((c, i) => {
+    const factor = graph.polled[c.featureId];
+    if (factor) pollingShare[c.featureId] = (pollingShare[c.featureId] ?? 0) + classShare[i] * (1 - 1 / factor);
   });
   // Requests no class carries: no client sends, or no features.
   const unassignedShare = senders === 0 || features.length === 0 ? 1 : 0;
@@ -1356,8 +1363,10 @@ export function simulateLoad({ nodes, edges, features, scenario, loads, outages 
       });
   }
 
+  const polling = Object.entries(pollingShare).map(([featureId, share]) => ({ featureId, extra: scenario.requests * share }));
   const tally: Tally = {
-    requests: scenario.requests,
+    requests: scenario.requests + polling.reduce((s, p) => s + p.extra, 0),
+    polling,
     served,
     failures,
     latency,

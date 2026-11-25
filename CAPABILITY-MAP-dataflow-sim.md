@@ -30,7 +30,9 @@ reference designs under their brief's own load. Today they give the same numbers
   - `club-photo-wall`: `bad-no-cdn`, `bad-upload-through-api`;
   - `file-storage`: `bad-files-in-db`;
   - `lecture-video-library`: `bad-no-cdn`, `bad-video-in-db`.
-- **Polling against push:**
+- **Polling against push:** done on its own, ahead of the rest of `loadsim-delivery`
+  ([SPEC-loadsim-polling.md](SPEC-loadsim-polling.md)). These now send their polling
+  requests and work their instances harder:
   - `chat-app`: `bad-http-polling`;
   - `club-auction`: `bad-polling`;
   - `shuttle-tracker`: `bad-polling`.
@@ -83,7 +85,7 @@ never compete for the verdict.
 | `loadsim-queues` | Message queues and task workers: a queue's backlog grows during a spike and workers drain it later; writes handed to a worker reach the database at the workers' pace. | `loadsim-model`, `loadsim-page` |
 | `loadsim-cascades` | Limits on concurrent requests (worker threads, database connections). Slow work done inside the request (`backgroundWorkMs`) and slow or rate-limited external APIs hold those slots, so the tier upstream backs up too. | `loadsim-queues` |
 | `loadsim-failures` | The student kills a node, or brings it back, during playback. Traffic moves to the rest of a pool or to a replica; without one, the requests fail. Re-runs the model from that moment. | `loadsim-model`, `loadsim-page` |
-| `loadsim-delivery` | Autoscaling for PaaS, Functions and Edge, with scale-up lag and cold starts. Files through CDN, static hosting and object storage (`fileRpm`), and polling against push (`pollingRpm`). | `loadsim-model` |
+| `loadsim-delivery` | Autoscaling for PaaS, Functions and Edge, with scale-up lag and cold starts. Files through CDN, static hosting and object storage (`fileRpm`). Polling against push (`pollingRpm`) is done (`SPEC-loadsim-polling.md`). | `loadsim-model` |
 | `brief-load-rollout` | A calibrated `load` block for the other 14 briefs, one commit per brief, like the phase brief steps. Two were done in `loadsim-queues`; the other twelve were done before `loadsim-delivery`, with the flaws that need it recorded for later. | each behaviour module its briefs need |
 
 Build order:

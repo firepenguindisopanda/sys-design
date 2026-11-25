@@ -199,6 +199,10 @@ isn't simulated yet". So the load page can't show the polling design struggling,
 asks, and only the engine catches it. Simulating polling is a load-model change, which is
 out of scope here; it belongs with the load-model follow-ups.
 
+**Closed by `SPEC-loadsim-polling.md`.** `twist-bad-polling` and
+`twist-bad-push-backwards` now saturate both API instances (109%): 7,082 requests fail
+and p95 is 4,974 ms. `twist-good` is unchanged and serves everything.
+
 **Found in passing (engine, not changed):** with a feature unplaced, throughput fails even
 when capacity is above the target. The detail then reads "2369 req/min vs ≥ 1850", which
 looks like a pass. The link shortener shows the same ("1660 vs ≥ 1300").
