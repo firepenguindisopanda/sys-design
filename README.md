@@ -64,6 +64,8 @@ Pick a challenge from the **Challenge** menu in the canvas toolbar (or **Sandbox
 
 **Export** saves the canvas as a YAML file (`<challenge>-design.yaml` or `sandbox-design.yaml`) and **Import** opens one again, replacing the canvas. A challenge file reopens in its challenge; a sandbox file brings its own requirements and targets. The format is the fixture format, so a fixture can be imported into its challenge, and an exported design can become a fixture by adding `description` and `expect`.
 
+Some briefs have a **twist**: once your design passes, the client comes back with a change, and **Take on the change** turns the brief into stage 2. Your design stays on the canvas, the results clear, and the brief opens with what changed and tags the new and changed requirements; the design that passed a minute ago now fails. The link shortener's twist, "Click counts after all", makes every redirect record a click, so the click has to go on a queue. Course registration's twist, "Tell me when I'm in", has students wait for the seat allocator's answer, so it has to be pushed rather than polled. A design exported in stage 2 reopens in stage 2. See [SPEC-brief-twist.md](SPEC-brief-twist.md).
+
 Briefs live in `challenges/<id>/brief.yaml`, with good and bad reference designs in `fixtures/` (used by the tests, never sent to the browser). See [docs/challenges/brief-format.md](docs/challenges/brief-format.md) to write one. Briefs are read when the site is built, so `npm run build` fails with the file and field if one is invalid.
 
 ```bash

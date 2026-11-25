@@ -215,14 +215,42 @@ looks like a pass. The link shortener shows the same ("1660 vs ≥ 1300").
 - The console showed only HMR WebSocket errors from the tab's first load, which failed
   while the dev server was starting.
 
-## Task 8: Docs and checks
+## Task 8: Docs and checks (done 2026-11-25)
 
-- [ ] `docs/challenges/brief-format.md`: the `twist` block, the fixture `stage`, the G
-  rules.
-- [ ] `README.md`: one paragraph.
-- [ ] Full checks; `npm run test:browser`.
-- [ ] Browser (Chrome DevTools, exact viewports): pass the link shortener, take the change,
-  see the latency fail, add a queue and a worker, pass; Export and Import round trip;
-  `/simulate` in stage 2.
-- [ ] Lighthouse accessibility 100 in stage 2.
-- [ ] Update `HANDOVER.md` and the spec's status.
+- [x] `docs/challenges/brief-format.md`:
+  - a `twist (optional)` section: what the student sees, an abridged example, how each
+    field combines with the brief, Changed, rules only where the engine can't see, and
+    design files;
+  - `stage: twist` under Fixtures, and "Fixtures for a twist" (the G rules and the
+    probes' `good (twist)` rows, with the polling gap);
+  - the twist fixtures in the folder tree, `load` and `twist` in the fields table, a
+    twist step in "Adding a brief", and `twist.ts` in the code table.
+- [x] `README.md`: one paragraph under Challenges, after Export and Import.
+- [x] Full checks:
+  - `npm test`: 2,062 passed, 32 skipped;
+  - `tsc` and lint are clean;
+  - `npm run test:browser`: 27 passed in 3.5 minutes.
+  
+  Prettier flags both docs, as it did before this change; the repo has no Prettier
+  config.
+- [x] Browser: Chrome DevTools on the production build, at 1440×900.
+  - The link shortener's `good.yaml`, imported through the file dialog, passed stage 1
+    and offered the change.
+  - Taking the change showed Stage 2 of 2 and What changed, and tagged Redirect Changed
+    and View clicks New.
+  - The run failed placement, latency (131 ms against 70), throughput and one hidden
+    check.
+  - The queue and worker came from importing `twist-good.yaml` through the dialog, not
+    by drawing them. It passed 14 of 14, with "Stage 2 passed".
+  - **Export** gave `link-shortener-design.yaml` with `stage: twist`. The file was
+    captured in the page, not downloaded. After a reload to the sandbox, importing it
+    through the dialog reopened the link shortener in stage 2, with 9 nodes and 14 of 14
+    passing.
+  - **`/simulate`** got stage 2: Clicks and Click counter shown, all 100,000 served,
+    p50 55.8 ms, the queue peaking at 12,923 and the counter at 136%, as in
+    `LOADSIM_PROBE`. Back to design kept stage 2.
+  - No console errors or warnings. The production build doesn't show the dev-only
+    early-click `<script>` error.
+- [x] Lighthouse (snapshot, desktop) in stage 2, with What changed and the failing
+  results showing: accessibility 100, best practices 100, SEO 100, 0 failed audits.
+- [x] `HANDOVER.md` and the spec's status.

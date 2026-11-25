@@ -8,6 +8,8 @@ challenges/<id>/
   fixtures/
     good.yaml           a design that should pass
     bad-<flaw>.yaml     designs that should fail, one flaw each (at least three)
+    twist-good.yaml     with a twist only: a design that passes stage 2
+    twist-bad-<flaw>.yaml   with a twist only: wrong ways to adapt (at least two)
 ```
 
 `npm test` loads every challenge, validates it, and runs every fixture through the
@@ -34,6 +36,8 @@ The four existing briefs are working examples. `link-shortener` is the simplest 
 | `nfr` | yes | Targets the design is checked against; see below |
 | `rules` | no | Scenario-specific checks; see below |
 | `reflection` | no | Questions for the student. Shown, never graded |
+| `load` | no | The load page's scenario; see below |
+| `twist` | no | A change the client asks for once the design passes: stage 2; see below |
 
 ### functionalRequirements
 
@@ -303,6 +307,73 @@ LOADSIM_PROBE=1 LOADSIM_BRIEFS=<id> npx vitest run tests/loadsim-probe.test.ts -
 - Requests are split across features in proportion to `targetRpm`, and evenly across
   client nodes.
 
+### twist (optional)
+
+A twist is the client coming back with a change after the student's design passes
+(`SPEC-brief-twist.md`). Once a run passes and its results are current, the results panel
+says "The client has come back with a change" and offers **Take on the change**. Taking
+it is up to the student. It keeps the canvas as it is, clears the results, and turns the
+brief into **stage 2**: the Brief tab says "Stage 2 of 2" and opens with a **What
+changed** box, and the Requirements tab tags new and changed requirements **New** and
+**Changed**. A brief has at most one twist, and every student gets the same one.
+
+The point is a design that was right a minute ago and now isn't. So write a twist that
+forces one real change to `good.yaml`, not just more of the same. `link-shortener`'s
+twist, abridged:
+
+```yaml
+twist:
+  title: Click counts after all
+  summary: >-
+    Lecturers want to know whether students opened the recording or the form, so
+    click counts are back in scope ... so recording a click waits about 100 ms for the
+    row. Staff also want to see the counts for their links. The department adds $25 a
+    month to the budget to pay for it.
+  outOfScope:
+    - click analytics beyond a count per link (who clicked, when, from where)
+    - custom domains
+  features:
+    redirect: { backgroundWorkMs: 100 }
+  nfr:
+    maxMonthlyCostUsd: 300
+  functionalRequirements:
+    - id: view-clicks
+      text: A staff member sees how many times each of their links was opened.
+      feature: { ... }          # as in functionalRequirements above
+  rules:
+    - id: clicks-stored
+      ...                       # as in rules above
+  load:
+    features:
+      view-clicks: { writeShare: 0, dbMs: 4 }
+  reflection:
+    - If the click worker is down for an hour, what do the counts show, and what happens to the clicks?
+```
+
+| Field | Required | How it combines with the brief |
+|---|---|---|
+| `title` | yes | Shown in the offer and at the top of What changed |
+| `summary` | yes | What the client asked for and why. Shown in What changed |
+| `outOfScope` | no | **Replaces** the brief's list, so repeat the items that still apply |
+| `features` | no | Changes to existing requirements' features, by requirement id, merged field by field. `name` and `description` can't change |
+| `functionalRequirements` | no | New requirements, added after the brief's. Their ids mustn't clash with the brief's |
+| `nfr` | no | Targets that change; the rest stay |
+| `rules` | no | New rules, added after the brief's. Their ids mustn't clash either |
+| `load` | no | Merged over the brief's `load`: scenario fields replace the brief's, and each feature's entry is merged field by field. Give new requirements an entry |
+| `reflection` | no | Questions added after the brief's |
+
+A requirement counts as **Changed** when its feature or its `load` entry differs in stage
+2. Unknown keys and unknown requirement ids are refused with their path, as elsewhere,
+and the twist's `load` is checked against stage 2's requirements.
+
+A twist adds a rule only for a flaw the engine can't see. `link-shortener` needs one,
+because a click worker that never writes to the database looks fine to the engine.
+`course-registration` needs none, because the engine already counts polling against
+throughput.
+
+**Design files.** A design exported in stage 2 has `stage: twist`, and importing it opens
+stage 2. A file without `stage` loads into whichever stage is open.
+
 ## Fixtures
 
 A fixture is a design written in a few lines, plus what should happen to it.
@@ -342,6 +413,26 @@ knownGap: null                # or a sentence; see below
   id `source->target`, so one pair of nodes can have only one edge.
 - **Placements.** Features can only be placed on compute nodes. A requirement left out
   of `placements` is unplaced, which the engine reports as a failure.
+- **`stage: twist`** runs the fixture against stage 2, the brief with its twist applied.
+  It's only allowed when the brief has a twist. Name these fixtures `twist-good` and
+  `twist-bad-<flaw>`; the tests check that `twist-` names exactly the stage-2 fixtures.
+
+### Fixtures for a twist
+
+For a brief with a twist, the tests also check that the twist bites:
+
+- **`good.yaml` must fail stage 2.** Otherwise the twist didn't ask for a change.
+- **`twist-good.yaml` passes stage 2.** Write it as `good.yaml` plus the one intended
+  change.
+- **At least two `twist-bad-<flaw>.yaml`**, each a single wrong way to adapt (more
+  instances instead of a queue, say, or the push arrow drawn backwards).
+- **Calibration:** stage 2's latency target is between `twist-good`'s latency and three
+  times it.
+
+Both probes also run `good.yaml` against stage 2, as `good (twist)`, so you can see which
+checks force the change. On the load page, `good.yaml` should struggle under stage 2 where
+it fails the engine. That isn't always possible yet: the load model doesn't simulate
+polling, so for `course-registration` only the engine shows the polling design failing.
 
 ### expect
 
@@ -426,7 +517,10 @@ Never use `knownGap` for a mistake in the fixture itself, and never leave it emp
    Say what the flaw is in `description`.
 5. Run the brief's tests: `npx vitest run -t <id>`. Fix the fixture or the rule until
    each bad fixture fails the ids it lists, or mark it `knownGap` if the engine is at fault.
-6. Run `npm test`, `npx tsc --noEmit` and `npm run lint` before committing.
+6. Optionally, add a `twist`. Probe first: with the twist written, `good (twist)` must fail
+   for the reason you intend. Then write `twist-good.yaml` and the `twist-bad-*` fixtures
+   (see "Fixtures for a twist").
+7. Run `npm test`, `npx tsc --noEmit` and `npm run lint` before committing.
 
 ## Where the code is
 
@@ -437,6 +531,7 @@ Never use `knownGap` for a mistake in the fixture itself, and never leave it emp
 | `src/lib/challenges/load.ts` | Reads `challenges/` from disk (Node only) |
 | `src/lib/challenges/design.ts` | Turns a fixture into the nodes, edges and features the engine takes |
 | `src/lib/challenges/rules.ts` | Evaluates a brief's rules |
+| `src/lib/challenges/twist.ts` | `applyTwist`: the stage-2 brief for a brief with a twist |
 | `src/lib/challenges/run.ts` | Runs one fixture and compares the outcome with `expect` |
 | `tests/challenges.test.ts` | One test per fixture, plus one structure test per brief |
 | `tests/calibration.test.ts` | Each brief's latency target is between its good design's latency and three times it |
