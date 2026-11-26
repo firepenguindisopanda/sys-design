@@ -34,11 +34,14 @@ export function SimCanvas({
   design,
   run,
   onToggle,
+  concealOff = false,
 }: {
   design: SimDesign;
   run: LoadRun;
   /** Switch a component off, or bring it back (SPEC-loadsim-failures.md) */
   onToggle?: (nodeId: string) => void;
+  /** A surprise outage not yet answered (SPEC-surprise-outages.md): nodes don't show that they're off */
+  concealOff?: boolean;
 }) {
   const playback = useContext(PlaybackContext) as StoreApi<PlaybackState>;
   const reducedMotion = useReducedMotion();
@@ -79,8 +82,9 @@ export function SimCanvas({
       ),
       animator,
       toggle: onToggle,
+      concealOff,
     }),
-    [run, maxRate, animator, onToggle],
+    [run, maxRate, animator, onToggle, concealOff],
   );
 
   // Students can drag nodes to tidy the layout; the moves stay on this page.

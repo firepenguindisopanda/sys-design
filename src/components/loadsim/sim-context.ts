@@ -18,6 +18,8 @@ export type SimContextValue = {
   animator: DotAnimator | null;
   /** Switch a component off, or bring it back, at the current playback time (SPEC-loadsim-failures.md) */
   toggle?: (nodeId: string) => void;
+  /** A surprise outage not yet answered (SPEC-surprise-outages.md): nodes don't show that they're off */
+  concealOff?: boolean;
 };
 
 export const SimContext = createContext<SimContextValue | null>(null);

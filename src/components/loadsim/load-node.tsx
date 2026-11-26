@@ -84,6 +84,8 @@ export function nodeStatusAt(
   step: number,
   failedSoFar: number,
   notSimulated: boolean,
+  /** A surprise outage not yet answered (SPEC-surprise-outages.md): show it as monitoring would, not as off */
+  concealOff = false,
 ): string {
   const frame = run.frames[step]?.nodes[id];
   const t = step * run.dtSeconds;
@@ -97,7 +99,7 @@ export function nodeStatusAt(
     waiting: frame?.backlog ?? 0,
     unread: (run.summary.jobs?.perQueue[id]?.neverDone ?? 0) >= 0.5,
     concurrency: run.workerSlots[id] ?? 1,
-    off: frame?.off,
+    off: concealOff ? undefined : frame?.off,
     offSince: outage?.offAt ?? 0,
     limit: frame?.limit,
   });
@@ -197,13 +199,13 @@ type LoadNodeData = { label: string; kind: string };
 /** A design node on the simulation canvas, showing the current frame's load. */
 function LoadNodeComponent({ id, data }: NodeProps) {
   const { label, kind } = data as LoadNodeData;
-  const { run, failedSoFar, notSimulated, toggle } = useSim();
+  const { run, failedSoFar, notSimulated, toggle, concealOff = false } = useSim();
   // Select only what the node shows (SPEC-canvas-render-scale.md, fix 5): primitives, so the
   // node re-renders when its gauge, off state or status text changes, not on every step.
   const utilisation = usePlayback((s) => nodeGaugeAtStep(run, s.step, id).utilisation);
-  const off = usePlayback((s) => nodeGaugeAtStep(run, s.step, id).off);
+  const off = usePlayback((s) => !concealOff && nodeGaugeAtStep(run, s.step, id).off);
   const status = usePlayback((s) =>
-    nodeStatusAt(run, id, kind, s.step, failedSoFar[id]?.[s.step] ?? 0, notSimulated.has(id)),
+    nodeStatusAt(run, id, kind, s.step, failedSoFar[id]?.[s.step] ?? 0, notSimulated.has(id), concealOff),
   );
   // Stable per node, so the memoised body can skip when only the step moved.
   const onToggle = useCallback(() => toggle?.(id), [toggle, id]);

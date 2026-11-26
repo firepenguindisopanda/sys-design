@@ -93,6 +93,10 @@ describe("nodeStatus", () => {
     expect(nodeStatusAt(run, "api-1", "paas", step(62), 0, false)).toBe("Off · still getting requests");
     expect(nodeStatusAt(run, "api-1", "paas", step(90), 0, false)).toBe("Off since 1:00");
     expect(nodeStatusAt(run, "api-1", "paas", step(30), 0, false)).toMatch(/% busy$/);
+    // A surprise not yet answered (SPEC-surprise-outages.md): as monitoring would show it.
+    expect(nodeStatusAt(run, "api-1", "paas", step(62), 833, false, true)).toBe("No traffic · 833 failed");
+    expect(nodeStatusAt(run, "api-1", "paas", step(90), 833, false, true)).toBe("No traffic · 833 failed");
+    expect(nodeStatusAt(run, "api-1", "paas", step(30), 0, false, true)).toMatch(/% busy$/);
   });
 
   it("names the limit that binds, then any failures, in one format (SPEC-loadsim-cascades.md)", () => {
