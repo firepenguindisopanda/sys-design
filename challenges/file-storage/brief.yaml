@@ -104,3 +104,39 @@ reflection:
   - Should uploads pass through your servers, or go straight to object storage with a signed URL? What changes?
   - How do you enforce the deadline fairly for an upload that starts at 11:59 and finishes at 12:01?
   - How do you stop one student downloading another student's submission through the CDN?
+
+twist:
+  title: Similarity check on every submission
+  summary: >-
+    The exams office has made similarity checking compulsory for written coursework.
+    Every submission is sent to the university's similarity service, which compares it
+    with past submissions and published work and returns a report. A check takes about
+    5 seconds, longer for a big file. In the last hour before a deadline, a student
+    whose upload hangs for that long uploads again, so the upload must still answer as
+    soon as the file is stored. TAs read the report when they mark. The exams office
+    adds $40 a month to the budget for the checks.
+  nfr:
+    maxMonthlyCostUsd: 340
+  outOfScope:
+    - folder sync across devices
+    - file previews
+    - deciding what counts as plagiarism
+    - version history
+  features:
+    upload-submission: { backgroundWorkMs: 5000 }
+  rules:
+    - id: similarity-from-worker
+      title: Workers call the similarity service
+      type: edge
+      mode: required
+      from: task_worker
+      to: external_api
+      severity: fail
+      why: A check takes seconds; a worker takes each submission off a queue, sends it to the similarity service and saves the report, so the upload answers as soon as the file is stored.
+  load:
+    features:
+      # The similarity service's answer is a wait on another system.
+      upload-submission: { slowWork: wait }
+  reflection:
+    - The similarity service is down for the last hour before a deadline. Should uploads still be accepted, and what does the TA see later?
+    - A student uploads three times in the last ten minutes. Which submissions get checked, and which report does the TA read?
