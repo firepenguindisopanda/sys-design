@@ -124,3 +124,42 @@ reflection:
   - A lecturer uploads a recording and the conversion fails halfway. What does the lecturer see, and how does the job get retried?
   - Only enrolled students may watch a course's lectures, but the CDN serves files to anyone with the address. How would you stop the links being shared?
   - A 2 GB upload over a campus connection takes several minutes. Does it have to pass through your API servers, or could it go straight to object storage?
+
+twist:
+  title: Captions
+  summary: >-
+    The disability office has told the faculty that every recording needs captions,
+    for deaf and hard-of-hearing students and for anyone revising on a noisy bus.
+    Captions are back in scope; transcripts on their own aren't. The university has a
+    speech-to-text service that makes captions from a recording's audio, in about as
+    long as the recording lasts. Students turn captions on while they watch.
+  outOfScope:
+    - live streaming
+    - transcripts and translated captions
+    - comments and likes
+    - access control beyond enrolled students
+  functionalRequirements:
+    - id: captions
+      text: A student turns on captions for a lecture and sees them in time with the video.
+      feature:
+        name: Captions
+        description: Hand back where to load the lecture's caption file from.
+        resources: { memoryGb: 0.5, vcpus: 0.5, storageGb: 0.5 }
+        targetRpm: 200
+        computeMsPerRequest: 10
+  rules:
+    - id: captions-from-workers
+      title: Workers get the captions
+      type: edge
+      mode: required
+      from: task_worker
+      to: external_api
+      severity: fail
+      why: Captioning a recording takes as long as the recording; a background worker sends its audio to the speech-to-text service and stores the captions, so no request waits for it.
+  load:
+    features:
+      # The caption file's address, by key; the file itself comes through the CDN.
+      captions: { writeShare: 0, dbMs: 2 }
+  reflection:
+    - The speech-to-text service gets a lecturer's name or a technical term wrong. How would a lecturer fix the captions, and how does the fix reach students whose CDN still holds the old file?
+    - A recording is watchable before its captions are ready. Should it be?

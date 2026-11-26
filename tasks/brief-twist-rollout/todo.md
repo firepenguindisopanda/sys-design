@@ -157,7 +157,15 @@ Probes, for one brief:
     page waits about 12 minutes (p50 742 s) for its check. That's stage 1's calibration, not the
     twist's; recorded. The first try had 300 saves a minute, more than half the morning's
     requests, which was lowered to 60.
-- [ ] lecture-video-library
+- [x] **lecture-video-library**, "Captions". New `captions` (200 rpm), rule
+  `captions-from-workers` (task_worker → external_api). No budget change.
+  - Engine: good (twist) fails placement, throughput (unplaced) and the rule. twist-good passes
+    with one node and one edge (the converters call the speech-to-text service): 49 ms, $417.
+  - twist-bad: api-calls-service (rule), workers-without-service (a second queue and workers
+    that never reach the service: cost $456, rule).
+  - Load page: twist-good is as stage 1; good (twist) loses 3,470 requests only because Captions
+    is unplaced. The service's minutes-long wait isn't on the load page, since `slowMs` for
+    the upload is already the conversion's. As expected for a rule-only twist.
 
 ## Findings
 
