@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { designFile } from "./support/designs";
 import { canvasNodes, collectErrors, importDesign, openEditor } from "./support/measure";
 
@@ -46,6 +46,27 @@ const outsideCanvas = (page: Page) =>
       })
       .map((n) => n.dataset.id!);
   });
+
+/**
+ * An element's box once it has stopped moving: the same in two reads 100 ms apart. After a
+ * tidy the view re-fits with a 200 ms animation, which can wait until React Flow has measured
+ * the nodes, so a box read at once can be where the node was, not where it ends up.
+ */
+async function settledBox(locator: Locator) {
+  let last = "";
+  await expect
+    .poll(
+      async () => {
+        const box = JSON.stringify(await locator.boundingBox());
+        const settled = box === last;
+        last = box;
+        return settled;
+      },
+      { message: "the node kept moving", intervals: [100] },
+    )
+    .toBe(true);
+  return (await locator.boundingBox())!;
+}
 
 const tidy = (page: Page) => page.getByRole("button", { name: "Tidy layout" });
 const undo = (page: Page) => page.getByRole("button", { name: "Undo tidy" });
@@ -99,7 +120,9 @@ test("layout: moving a node after a tidy takes Undo tidy away", async ({ page })
   await expect(canvasNodes(page).first()).toBeVisible();
   await tidy(page).click();
   await expect(undo(page)).toBeVisible();
-  const box = (await canvasNodes(page).first().boundingBox())!;
+  // Read once the re-fit is over: grabbed mid-animation, the press lands on the empty pane
+  // and pans the view, so nothing moves and Undo tidy rightly stays (2026-11-26).
+  const box = await settledBox(canvasNodes(page).first());
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2 + 30, { steps: 5 });
