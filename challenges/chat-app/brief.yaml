@@ -94,3 +94,44 @@ reflection:
   - Two members post at the same moment. How does everyone see the messages in the same order?
   - A phone loses signal for 30 seconds. How does it catch up without reloading the whole room?
   - Why does the load balancer need to support long-lived connections for this design?
+
+twist:
+  title: Share a file
+  summary: >-
+    Project groups keep asking to share screenshots, diagrams and PDFs in their rooms
+    instead of emailing them around, so attachments are back in scope: images and PDFs
+    up to 10 MB. Opening a room now loads the pictures in its recent messages, which
+    means far more file requests than messages. Messages must still arrive within a
+    second.
+  outOfScope:
+    - end-to-end encryption
+    - voice and video calls
+    - attachments over 10 MB, and video
+    - read receipts
+  features:
+    load-history: { fileRpm: 3600 }
+  functionalRequirements:
+    - id: share-file
+      text: A member shares an image or a PDF in a room, and everyone in the room can open it.
+      feature:
+        name: Share a file
+        description: Hand the phone an upload link, then post a message that points to the stored file.
+        resources: { memoryGb: 0.5, vcpus: 0.5, storageGb: 1 }
+        targetRpm: 60
+        computeMsPerRequest: 20
+  rules:
+    - id: attachments-uploaded-direct
+      title: Phones upload files straight to storage
+      type: edge
+      mode: required
+      from: client
+      to: object_storage
+      severity: fail
+      why: A 10 MB file shouldn't pass through your chat servers; the server hands out an upload link and the phone sends the file straight to object storage.
+  load:
+    features:
+      # Record the file and post its message: one insert. The file goes to object storage.
+      share-file: { writeShare: 1, dbMs: 5 }
+  reflection:
+    - Anyone with a file's address can open it through the CDN. How do you keep a group's files to that group?
+    - A member deletes a message with a file in it. What happens to the file, and to copies the CDN still holds?

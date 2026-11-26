@@ -90,7 +90,18 @@ Probes, for one brief:
 
 ## Files → a store behind a CDN
 
-- [ ] chat-app
+- [x] **chat-app**, "Share a file". Load history `fileRpm: 3600`, new `share-file` (60 rpm),
+  rule `attachments-uploaded-direct`. No budget change.
+  - Engine: good (twist) fails placement, throughput (1,660 against 4,860) and the rule.
+    twist-good passes: 43 ms, $263.
+  - twist-bad: files-in-db (throughput, rule), storage-no-cdn (throughput: a client edge
+    straight to storage is an upload, not a download), upload-through-api (rule),
+    bigger-cache (throughput: 16 GB, the most the budget allows, reaches 3,660).
+  - At `fileRpm: 2400` the 16 GB cache reached exactly the 3,660 demanded and passed, so the
+    files were raised to 3,600 (a dozen pictures per room opened).
+  - Load page: no change. Files aren't simulated yet (loadsim-delivery), so twist-good and
+    the bad designs look the same as stage 1. good (twist) loses 1,143 requests only because
+    Share a file is unplaced. Recorded.
 - [ ] textbook-price-watch
 
 ## Writes → shards and batching
