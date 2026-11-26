@@ -103,3 +103,55 @@ reflection:
   - The model API is slow or down for a minute. What does the student see, and what happens to questions already in progress?
   - Every answer costs money. Where in this design would you stop one student from sending 500 questions in an hour?
   - Each streamed answer holds a connection open for 20 seconds or more. What does that mean for the load balancer and for how many students one server can serve?
+
+twist:
+  title: Ask about my own notes
+  summary: >-
+    Students keep asking about things their own lecturer said that aren't in the course
+    notes. The course team wants each student to be able to upload their own lecture
+    notes as a PDF, so the assistant can answer from those too. Reading a PDF and
+    indexing it through the model provider takes about 20 seconds, and the student
+    shouldn't sit watching a spinner while it does. A PDF can be 50 MB. The course
+    team adds $30 a month to the budget for it.
+  nfr:
+    maxMonthlyCostUsd: 290
+  outOfScope:
+    - training or fine-tuning a model
+    - uploading anything other than PDFs
+    - sharing notes between students
+    - grading or marking
+  functionalRequirements:
+    - id: upload-notes
+      text: A student uploads a PDF of their own notes, and the assistant can answer from it once it has been read.
+      feature:
+        name: Upload notes
+        description: Store the PDF, record it, and start reading and indexing it.
+        resources: { memoryGb: 0.5, vcpus: 0.5, storageGb: 1 }
+        targetRpm: 20
+        computeMsPerRequest: 40
+        backgroundWorkMs: 20000
+  rules:
+    - id: notes-in-storage
+      title: PDFs stored in object storage
+      type: edge
+      mode: required
+      from: compute
+      to: object_storage
+      severity: fail
+      why: A 50 MB PDF belongs in object storage; the database keeps only what the student uploaded and whether it has been read.
+    - id: indexing-from-worker
+      title: Workers index the notes
+      type: edge
+      mode: required
+      from: task_worker
+      to: external_api
+      severity: fail
+      why: Indexing takes about 20 seconds; a worker takes the job off a queue and sends the PDF's text to the model provider, so the upload answers at once.
+  load:
+    features:
+      # Record the upload: one insert. Reading and indexing the PDF is a wait on the model
+      # provider (backgroundWorkMs, 20,000 ms).
+      upload-notes: { writeShare: 1, dbMs: 5, slowWork: wait }
+  reflection:
+    - A student uploads their notes and asks a question straight away, before indexing has finished. What should the answer say?
+    - Indexing costs money per page, like the answers. How would you stop one student uploading a 900-page textbook every day?

@@ -1,0 +1,43 @@
+description: >-
+  The good design after the change. Both instances store the PDF in object storage and
+  put an indexing job on a queue, then answer straight away. Workers read the PDF, send
+  its text to the model provider, and record in the database that the notes are ready.
+stage: twist
+design:
+  nodes:
+    - { id: laptop, kind: desktop, label: Student laptop }
+    - { id: lb, kind: load_balancer }
+    - { id: api-1, kind: paas, label: Assistant API 1 }
+    - { id: api-2, kind: paas, label: Assistant API 2 }
+    - { id: llm, kind: external_api, label: AI model API }
+    - { id: cache, kind: cache, label: Recent conversations, config: { memoryGb: 3 } }
+    - { id: db, kind: database, label: Conversations DB, config: { replicas: 2 } }
+    - { id: notes, kind: object_storage, label: Student notes }
+    - { id: index-jobs, kind: message_queue, label: Indexing jobs }
+    - { id: indexers, kind: task_worker, label: Note indexers, config: { concurrency: 12 } }
+  edges:
+    - laptop -> lb : http
+    - lb -> api-1 : http
+    - lb -> api-2 : http
+    - api-1 -> llm : http
+    - api-2 -> llm : http
+    - api-1 -> laptop : sse
+    - api-2 -> laptop : sse
+    - api-1 -> cache : db
+    - api-2 -> cache : db
+    - api-1 -> db : db
+    - api-2 -> db : db
+    - api-1 -> notes : http
+    - api-2 -> notes : http
+    - api-1 -> index-jobs : http
+    - api-2 -> index-jobs : http
+    - index-jobs -> indexers : http
+    - indexers -> notes : http
+    - indexers -> llm : http
+    - indexers -> db : db
+  placements:
+    ask-question: api-1
+    history: api-2
+    upload-notes: api-2
+expect:
+  pass: true
