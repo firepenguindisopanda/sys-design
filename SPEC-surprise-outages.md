@@ -213,3 +213,26 @@ One branch, one commit per task, each with tests green:
    - The alternative is an "alert" that pauses playback a minute or two after the outage.
      It's closer to being on call, but it gives away when, and a pool that copes at first
      may saturate later in a spike.
+
+## Results (2026-11-26)
+
+Built on `feat/surprise-outages` in four commits, one per task in Build.
+
+- **Expectations:** all seven rows of the table hold, under each brief's default load (`surprise.test.ts`).
+- **Changed from the draft:**
+  - the browser test fixes `Math.random` inside the page for the one click that starts the surprise, rather than with `page.addInitScript`, so nothing else on the page sees a fixed random;
+  - the hidden summary and table aren't replaced by anything in the table's place under the canvas. The panel's line covers both.
+- **By hand** (dev server, `course-registration/good`):
+  - with the cache off at 2:00, the cache read "No traffic", the database "Saturated", and both API instances "Waiting for a database connection";
+  - naming the cache and "couldn't cope" got two ticks and the note "Section cache was off from 2:00. Every read went to Registration DB, which peaked at 103% busy; 5,570 requests timed out there.";
+  - Another surprise, then Answer now, then Show me revealed the seat allocator off at 11:36, with the queue at 4,200 waiting and no job lost.
+- **Checks:**
+  - 2,738 tests pass (27 new), 32 skipped;
+  - `tsc`, lint and `next build` are clean;
+  - the new browser test passes;
+  - Lighthouse on `/simulate` with both questions open (production build) scores 100 for accessibility, best practices and SEO;
+  - the production page logs no console errors or warnings.
+- **Not caused by this module:** in the browser suite, `layout.spec.ts`'s "moving a node after a tidy takes Undo tidy away" failed 3 out of 3 times on `main` too, after passing once there. The drag doesn't register, so "Undo tidy" stays. The other 27 browser tests pass.
+- **Noticed for later:**
+  - the first-saturation announcement ("Registration DB saturated at 2:00") still plays while a surprise is hidden, as the spec allows. It gives away when, but not what;
+  - a worker outage serves 100% of requests, so the only clues are the queue growing and the worker reading "No traffic".
