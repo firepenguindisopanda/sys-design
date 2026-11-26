@@ -125,7 +125,15 @@ Probes, for one brief:
   - Load page: good (twist) loses 13,895 requests (42%) only because Alert opened is unplaced.
     The bad designs serve everything: with one shard the database peaks at 17% against 6% with
     three. The load page doesn't limit writes per shard the way the engine does (finding 3).
-- [ ] shuttle-tracker
+- [x] **shuttle-tracker**, "Scooters too, and keep the trips". Report location `targetRpm` 120 →
+  1,020 with `writeRpm: 1020` (150 scooters every 10 s), rule `positions-kept`, budget $275 →
+  $325. The twist's load adds the scooters: 44,400 requests instead of 26,400.
+  - Engine: good (twist) fails throughput (1,660 against 2,220), writes (400 against 1,020) and
+    the rule. twist-good passes: a queue, writers and three shards; 33 ms, 2,966 req/min, $313.
+  - twist-bad: more-replicas (throughput, writes), cache-only (throughput, writes, rule),
+    direct-writes (two shards with no queue: throughput, writes, rule).
+  - Load page: nothing fails anywhere. good (twist) peaks at 9% per instance and 4% on the
+    database (finding 3). Recorded.
 
 ## Rule only
 

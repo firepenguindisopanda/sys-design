@@ -105,3 +105,36 @@ reflection:
   - A shuttle drives through a dead zone and its updates stop for a minute. What should the map show, and how does the server notice?
   - Two hundred students watch the map at once. With SSE, how many connections does the server hold, and what happens to them when a server restarts?
   - Which positions, if any, would you keep in the database, and for how long?
+
+twist:
+  title: Scooters too, and keep the trips
+  summary: >-
+    The campus has added 150 rental e-scooters, and students want them on the same map.
+    Each scooter reports its position every 10 seconds, all day. The transport office
+    also wants every position, shuttles and scooters, kept for the semester, to see
+    where people actually go and plan the routes. Only the newest position matters for
+    the map, but now every report must be stored, not just kept in memory. The
+    transport office adds $50 a month to the budget.
+  nfr:
+    maxMonthlyCostUsd: 325
+  features:
+    report-location: { targetRpm: 1020, writeRpm: 1020 }
+  rules:
+    - id: positions-kept
+      title: Workers store the positions
+      type: edge
+      mode: required
+      from: task_worker
+      to: database
+      severity: fail
+      why: Every report must be kept for the semester; workers take positions off a queue and write them to the database in batches, so a burst of reports never waits on it.
+  load:
+    # The 900 scooter reports a minute come on top of the stage-1 scenario's 1,320 requests.
+    requests: 44400
+    features:
+      # Keep the latest position in the cache, and store every report: workers insert them
+      # 50 at a time.
+      report-location: { batch: 50 }
+  reflection:
+    - Which key would you shard a semester of positions by, and what does a query for "every trip past the library on Mondays" then have to read?
+    - A scooter is parked in a basement and reports nothing for an hour. What should the map show?

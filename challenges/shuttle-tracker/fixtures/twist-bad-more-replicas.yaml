@@ -1,0 +1,38 @@
+description: >-
+  Every report goes through a queue to writers, but into a database with four replicas
+  and one shard. Replicas copy every write, so they don't help store more.
+stage: twist
+design:
+  nodes:
+    - { id: gps, kind: iot, label: Shuttle GPS unit }
+    - { id: phone, kind: mobile, label: Student phone }
+    - { id: lb, kind: load_balancer }
+    - { id: api-1, kind: paas, label: Tracker API 1 }
+    - { id: api-2, kind: paas, label: Tracker API 2 }
+    - { id: cache, kind: cache, label: Latest positions, config: { memoryGb: 6 } }
+    - { id: db, kind: database, label: Routes DB, config: { replicas: 4, shards: 1 } }
+    - { id: scooter, kind: iot, label: Scooter GPS unit }
+    - { id: positions, kind: message_queue, label: Positions }
+    - { id: writers, kind: task_worker, label: Position writers }
+  edges:
+    - gps -> lb : http
+    - phone -> lb : http
+    - lb -> api-1 : http
+    - lb -> api-2 : http
+    - api-1 -> cache : db
+    - api-2 -> cache : db
+    - api-1 -> db : db
+    - api-2 -> db : db
+    - api-1 -> phone : sse
+    - api-2 -> phone : sse
+    - scooter -> lb : http
+    - api-1 -> positions : http
+    - api-2 -> positions : http
+    - positions -> writers : http
+    - writers -> db : db
+  placements:
+    report-location: api-1
+    stop-eta: api-1
+    live-map: api-2
+expect:
+  fails: [nfr-throughput, nfr-write-throughput]

@@ -1,0 +1,39 @@
+description: >-
+  The good design after the change. Shuttles and scooters report through the load
+  balancer; both instances keep the latest position in the cache and put every report on
+  a queue, and writers store them in batches in a database split into three shards.
+stage: twist
+design:
+  nodes:
+    - { id: gps, kind: iot, label: Shuttle GPS unit }
+    - { id: phone, kind: mobile, label: Student phone }
+    - { id: lb, kind: load_balancer }
+    - { id: api-1, kind: paas, label: Tracker API 1 }
+    - { id: api-2, kind: paas, label: Tracker API 2 }
+    - { id: cache, kind: cache, label: Latest positions, config: { memoryGb: 6 } }
+    - { id: db, kind: database, label: Routes DB, config: { replicas: 2, shards: 3 } }
+    - { id: scooter, kind: iot, label: Scooter GPS unit }
+    - { id: positions, kind: message_queue, label: Positions }
+    - { id: writers, kind: task_worker, label: Position writers }
+  edges:
+    - gps -> lb : http
+    - phone -> lb : http
+    - lb -> api-1 : http
+    - lb -> api-2 : http
+    - api-1 -> cache : db
+    - api-2 -> cache : db
+    - api-1 -> db : db
+    - api-2 -> db : db
+    - api-1 -> phone : sse
+    - api-2 -> phone : sse
+    - scooter -> lb : http
+    - api-1 -> positions : http
+    - api-2 -> positions : http
+    - positions -> writers : http
+    - writers -> db : db
+  placements:
+    report-location: api-1
+    stop-eta: api-1
+    live-map: api-2
+expect:
+  pass: true

@@ -1,0 +1,33 @@
+description: >-
+  The instances write every report straight to a database with two shards. Without a
+  queue and batch writers the reports wait on the database, and two shards can't take
+  them all.
+stage: twist
+design:
+  nodes:
+    - { id: gps, kind: iot, label: Shuttle GPS unit }
+    - { id: phone, kind: mobile, label: Student phone }
+    - { id: lb, kind: load_balancer }
+    - { id: api-1, kind: paas, label: Tracker API 1 }
+    - { id: api-2, kind: paas, label: Tracker API 2 }
+    - { id: cache, kind: cache, label: Latest positions, config: { memoryGb: 6 } }
+    - { id: db, kind: database, label: Routes DB, config: { replicas: 2, shards: 2 } }
+    - { id: scooter, kind: iot, label: Scooter GPS unit }
+  edges:
+    - gps -> lb : http
+    - phone -> lb : http
+    - lb -> api-1 : http
+    - lb -> api-2 : http
+    - api-1 -> cache : db
+    - api-2 -> cache : db
+    - api-1 -> db : db
+    - api-2 -> db : db
+    - api-1 -> phone : sse
+    - api-2 -> phone : sse
+    - scooter -> lb : http
+  placements:
+    report-location: api-1
+    stop-eta: api-1
+    live-map: api-2
+expect:
+  fails: [nfr-throughput, nfr-write-throughput, positions-kept]
