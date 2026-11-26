@@ -110,6 +110,13 @@ npm test
 
 Each outage gets a note ("… then Link API 2 took its share and peaked at 130% busy, and 5,964 requests timed out"), the table counts failures while off, and an Outages list lets you remove them. Changing the load clears them. Load balancers, queues, CDNs and other managed services can't be switched off.
 
+**Surprise outages.** **Start a surprise outage** switches off one component at a random moment, without saying which or when, and plays from the start:
+- **Until you answer,** the page shows it as monitoring would: the component reads "No traffic · 833 failed" rather than "Off since 2:00", requests fail where they fail, and the rest of the design reacts. The power buttons, the Outages list, the summary and the table wait.
+- **When playback ends** (or earlier, with **Answer now**), it asks **what went down**, then **what that did**. There are two answers for the kind you named: did the rest of the pool cope, did the database have a replica, were any jobs lost?
+- **Check** marks both, and **Show me** just reveals it. Then the outage note appears, and the surprise becomes an ordinary outage, marked "(surprise)".
+
+The component is picked by kind first, so a cache goes down as often as an instance. It goes off between 10% and 60% of the window and stays off for the rest of the run. See [SPEC-surprise-outages.md](SPEC-surprise-outages.md).
+
 It uses its own load model with realistic capacities, separate from the Run simulation checks, and gives no pass/fail. So the two can disagree: a design without a cache can fail the throughput check but survive the load, just busier and slower.
 
 **On the page:**
