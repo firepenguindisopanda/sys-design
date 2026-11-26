@@ -104,3 +104,35 @@ reflection:
   - When you change the site's JavaScript, how do students get the new version if the CDN still holds the old one?
   - A student posts a review, but the cached vendor page still shows the old average. How long is that acceptable, and how would you shorten it?
   - How would you stop one student from posting fifty 1-star reviews for the same vendor?
+
+twist:
+  title: Reviews get checked
+  summary: >-
+    A vendor complained about a run of abusive reviews, so the students' union wants
+    every review checked before it appears. The university already runs a moderation
+    service for its forums: it reads the text and answers in about a second and a half,
+    and a review it rejects is never shown. Posting must still feel instant, and lunchtime
+    browsing must stay as quick as it is now.
+  outOfScope:
+    - ordering and payment
+    - vendor accounts and menu editing
+    - photos
+    - appeals against a rejected review
+  features:
+    post-review: { backgroundWorkMs: 1500 }
+  rules:
+    - id: moderation-from-worker
+      title: Workers call the moderation service
+      type: edge
+      mode: required
+      from: task_worker
+      to: external_api
+      severity: fail
+      why: The check takes over a second; a worker takes reviews off a queue and sends them to the moderation service, so the student isn't kept waiting.
+  load:
+    features:
+      # The moderation service's answer is a wait on another system, not CPU work here.
+      post-review: { slowWork: wait }
+  reflection:
+    - A student posts a review and it doesn't appear for a minute. What should the page tell them while the check runs?
+    - The moderation service is down all lunchtime. What happens to the reviews posted meanwhile, and what do students see?
