@@ -14,11 +14,14 @@ export function OutageList({
   label,
   onRemove,
   onClear,
+  isSurprise = () => false,
 }: {
   outages: Outage[];
   label: (nodeId: string) => string;
   onRemove: (outage: Outage) => void;
   onClear: () => void;
+  /** A surprise outage, once answered, is marked as one (SPEC-surprise-outages.md) */
+  isSurprise?: (outage: Outage) => boolean;
 }) {
   if (outages.length === 0) return null;
   const ordered = [...outages].sort((a, b) => a.offAt - b.offAt || a.nodeId.localeCompare(b.nodeId));
@@ -39,7 +42,7 @@ export function OutageList({
       <ul className="space-y-1">
         {ordered.map((o) => {
           const name = label(o.nodeId);
-          const when = `off ${formatClock(o.offAt)}${o.onAt === null ? "" : `, back ${formatClock(o.onAt)}`}`;
+          const when = `off ${formatClock(o.offAt)}${o.onAt === null ? "" : `, back ${formatClock(o.onAt)}`}${isSurprise(o) ? " (surprise)" : ""}`;
           return (
             <li key={`${o.nodeId}@${o.offAt}`} className="flex items-center justify-between gap-2">
               <span>

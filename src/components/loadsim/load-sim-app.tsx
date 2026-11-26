@@ -7,6 +7,7 @@ import { missingForLoad } from "@/lib/loadsim/readiness";
 import { simulateLoad } from "@/lib/loadsim/model";
 import { toggleOutage, type Outage } from "@/lib/loadsim/outages";
 import { defaultScenario, featureLoads } from "@/lib/loadsim/scenario";
+import { pickSurprise, surpriseCandidates } from "@/lib/loadsim/surprise";
 import type { Scenario } from "@/lib/loadsim/types";
 import { LoadSimView, type LoadSimState, type SimDesign } from "./load-sim-view";
 import { NodeStatsTable } from "./node-stats-table";
@@ -16,6 +17,17 @@ import { PlaybackBar } from "./playback-bar";
 import { RunSummary, announcementFor } from "./run-summary";
 import { ScenarioControls } from "./scenario-controls";
 import { SimCanvas } from "./sim-canvas";
+import {
+  SurprisePanel,
+  concealing,
+  isSurprise,
+  markSurprise,
+  questionsAnnouncement,
+  type SurpriseChoice,
+  type SurpriseState,
+} from "./surprise-panel";
+
+const NO_CHOICE: SurpriseChoice = { nodeId: null, outcome: null };
 
 /**
  * The /simulate page. The design comes from the editor through session storage, which
@@ -59,11 +71,16 @@ function ReadyPage({ state, design }: { state: LoadSimState; design: SimDesign }
   const [scenario, setScenario] = useState<Scenario>(defaults);
   // Components the student switched off (SPEC-loadsim-failures.md); a new scenario clears them.
   const [outages, setOutages] = useState<Outage[]>([]);
+  // A surprise outage (SPEC-surprise-outages.md): hidden until the student answers.
+  const [surprise, setSurprise] = useState<SurpriseState | null>(null);
+  const [choice, setChoice] = useState<SurpriseChoice>(NO_CHOICE);
+  const hidden = concealing(surprise);
   const changed = useRef<"scenario" | "outages">("scenario");
   const onScenario = useCallback((next: Scenario) => {
     changed.current = "scenario";
     setScenario(next);
     setOutages([]);
+    setSurprise(null);
   }, []);
   // The run without outages is kept, so a switch-off runs the model once, not twice.
   const plain = useMemo(
@@ -107,10 +124,24 @@ function ReadyPage({ state, design }: { state: LoadSimState; design: SimDesign }
         const restarted = now.frameCount !== before.frameCount && changed.current !== "outages";
         const previous = now.step < before.step || restarted ? -1 : before.step;
         const message = announcementFor(previous, now.step, run);
-        if (message) setAnnouncement(message);
+        // While a surprise is hidden, the end of playback opens the questions instead of
+        // reading out what was served.
+        if (message && !(hidden && message.startsWith("Playback finished"))) setAnnouncement(message);
       }),
-    [playback, run],
+    [playback, run, hidden],
   );
+  // The questions open when playback reaches the end.
+  const watching = surprise?.phase === "watching";
+  useEffect(() => {
+    if (!watching) return;
+    return playback.subscribe((now, before) => {
+      const last = now.frameCount - 1;
+      if (now.frameCount > 1 && now.step >= last && before.step < last) {
+        setSurprise((s) => (s?.phase === "watching" ? { phase: "asking", outage: s.outage } : s));
+        setAnnouncement(questionsAnnouncement(true));
+      }
+    });
+  }, [playback, watching]);
   // A new scenario plays from the start; a changed outage carries on from where it is.
   useEffect(() => {
     if (changed.current === "outages") playback.getState().resize(run.frames.length);
@@ -124,7 +155,30 @@ function ReadyPage({ state, design }: { state: LoadSimState; design: SimDesign }
   const changeOutages = useCallback((next: Outage[]) => {
     changed.current = "outages";
     setOutages(next);
+    // Removing an answered surprise's outage puts the section back to its start.
+    setSurprise((s) => (s && !next.some((o) => isSurprise(s, o)) ? null : s));
   }, []);
+
+  const candidates = useMemo(() => surpriseCandidates(design.nodes), [design.nodes]);
+  const startSurprise = useCallback(() => {
+    const outage = pickSurprise(design.nodes, plain, Math.random);
+    if (!outage) return;
+    // Like a new scenario, it plays from the start.
+    changed.current = "scenario";
+    setOutages([outage]);
+    setSurprise({ phase: "watching", outage });
+    setChoice(NO_CHOICE);
+    setAnnouncement("Surprise outage started. Playing from 0:00.");
+  }, [design.nodes, plain]);
+  const answer = useCallback(
+    (given: SurpriseChoice | null) => {
+      if (!surprise) return;
+      changed.current = "outages";
+      setSurprise({ phase: "answered", outage: surprise.outage, result: markSurprise(run, design.nodes, surprise.outage, given) });
+      setAnnouncement(`It was ${label(surprise.outage.nodeId)}.`);
+    },
+    [surprise, run, design.nodes, label],
+  );
   const onToggle = useCallback(
     (nodeId: string) => {
       const t = playback.getState().step * run.dtSeconds;
@@ -140,19 +194,42 @@ function ReadyPage({ state, design }: { state: LoadSimState; design: SimDesign }
     <PlaybackContext.Provider value={playback}>
       <LoadSimView
         state={state}
-        canvas={<SimCanvas design={design} run={run} onToggle={onToggle} />}
-        table={<NodeStatsTable run={run} nodes={design.nodes} />}
+        canvas={<SimCanvas design={design} run={run} onToggle={hidden ? undefined : onToggle} concealOff={hidden} />}
+        table={hidden ? undefined : <NodeStatsTable run={run} nodes={design.nodes} />}
         panel={
           <div className="space-y-5 p-4">
             <ScenarioControls scenario={scenario} defaults={defaults} onChange={onScenario} sandbox={!design.brief} />
             <PlaybackBar dtSeconds={run.dtSeconds} windowSteps={run.windowSteps} />
-            <OutageList
-              outages={outages}
+            <SurprisePanel
+              surprise={surprise}
+              candidates={candidates}
+              run={run}
+              choice={choice}
               label={label}
-              onRemove={(o) => changeOutages(outages.filter((x) => x !== o))}
-              onClear={() => changeOutages([])}
+              onChoice={setChoice}
+              onStart={startSurprise}
+              onAnswerNow={() => {
+                setSurprise((s) => (s?.phase === "watching" ? { phase: "asking", outage: s.outage } : s));
+                setAnnouncement(questionsAnnouncement(false));
+              }}
+              onCheck={() => answer(choice)}
+              onShowMe={() => answer(null)}
+              onWatchAgain={() => playback.getState().reset(run.frames.length)}
             />
-            <RunSummary run={run} />
+            {hidden ? (
+              <p className="text-sm text-slate-500">The summary appears once you&apos;ve said what went down.</p>
+            ) : (
+              <>
+                <OutageList
+                  outages={outages}
+                  label={label}
+                  onRemove={(o) => changeOutages(outages.filter((x) => x !== o))}
+                  onClear={() => changeOutages([])}
+                  isSurprise={(o) => isSurprise(surprise, o)}
+                />
+                <RunSummary run={run} />
+              </>
+            )}
             <p aria-live="polite" className="sr-only">
               {announcement}
             </p>
