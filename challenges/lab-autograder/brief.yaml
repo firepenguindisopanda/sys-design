@@ -101,3 +101,16 @@ reflection:
   - A submission loops forever or tries to open a network connection. What stops it, and where in this design does that happen?
   - Three hundred students submit in the last five minutes. How long does the last one wait, and how would you show them their place in the queue?
   - The result page asks the server every two seconds. What would pushing the result instead (SSE or WebSocket) change?
+
+twist:
+  title: See your score appear
+  summary: >-
+    In the last hour before the first lab closed, the result page did most of the work:
+    students who had submitted kept it open and it asked the server every two seconds
+    whether the grading had finished. The course team wants the score to appear on the
+    student's screen the moment a worker has it, and the page to stop asking.
+  features:
+    view-result: { pollingRpm: 4800 }
+  reflection:
+    - The worker that graded a submission isn't the instance the student's page is connected to. How does the score get from one to the other?
+    - A student closes the laptop while their code is graded and opens it on the lab machine. How do they see the score?

@@ -63,7 +63,17 @@ Probes, for one brief:
     requests (p95 4,984 ms). twist-good is as stage 1. With 3,200 the instances only reached
     62% and nothing failed, so it was raised to 6,000. Four instances take it at 56%, but
     fail the engine's throughput and cost.
-- [ ] lab-autograder
+- [x] **lab-autograder**, "See your score appear". View result `pollingRpm: 4800` (160
+  students waiting, every 2 s). No rule, no budget change.
+  - Engine: good (twist) fails throughput (1,449 against 5,400). twist-good passes: 25 ms,
+    $251.
+  - twist-bad: more-instances (throughput, cost $349), push-backwards (throughput, warns the
+    four `topo-sse-dir-*`), push-from-workers (throughput: Web Push from the sandbox workers
+    doesn't stop the result page asking).
+  - Load page: busier only. good (twist) peaks at 19% on each instance against 6%, with the
+    polling note (67,200 extra requests); nothing fails. The scenario is 17,600 requests over
+    an hour (about 290 a minute against the engine's 1,150), so no realistic polling rate
+    saturates it. Recorded, not tuned, as decided for polling (SPEC-loadsim-polling.md).
 - [ ] lab-monitor
 
 ## Files → a store behind a CDN
