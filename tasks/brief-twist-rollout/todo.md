@@ -115,7 +115,16 @@ Probes, for one brief:
 
 ## Writes → shards and batching
 
-- [ ] notification-system
+- [x] **notification-system**, "Did they see it?". New `alert-opened` (1,200 rpm, `writeRpm:
+  1200`), budget $300 → $360. No rule.
+  - Engine: good (twist) fails placement and throughput (1,908 against 2,850). The Write
+    capacity check only appears once Alert opened is placed, since it counts placed features'
+    writes. twist-good passes: three shards, a queue and recorders; 31 ms, 2,966 req/min, $352.
+  - twist-bad: more-replicas (throughput, writes 460 against 1,200), too-few-shards (two:
+    throughput, writes 920), bigger-cache (writes 460; throughput passes at 3,288).
+  - Load page: good (twist) loses 13,895 requests (42%) only because Alert opened is unplaced.
+    The bad designs serve everything: with one shard the database peaks at 17% against 6% with
+    three. The load page doesn't limit writes per shard the way the engine does (finding 3).
 - [ ] shuttle-tracker
 
 ## Rule only
@@ -135,3 +144,6 @@ Probes, for one brief:
    for the twist also does the stage-1 writes, and needs more concurrency than the twist's own
    work suggests (course-assistant: 6,222 jobs, 389 of them uploads). The engine doesn't
    model this. Recorded, not changed.
+3. **The load page doesn't show write capacity.** The engine allows about 400 writes a minute
+   per shard; the load page's database takes notification-system's 1,200 opens a minute on one
+   shard at 17% busy. A twist about writes is caught by the engine only.

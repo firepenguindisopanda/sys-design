@@ -1,0 +1,42 @@
+description: >-
+  A much bigger subscriber cache to absorb the opens. Every open still has to be written
+  to the one database.
+stage: twist
+design:
+  nodes:
+    - { id: phone, kind: mobile, label: Student phone }
+    - { id: staff-pc, kind: desktop, label: Staff machine }
+    - { id: lb, kind: load_balancer }
+    - { id: api-1, kind: paas, label: Alerts API 1 }
+    - { id: api-2, kind: paas, label: Alerts API 2 }
+    - { id: cache, kind: cache, label: Subscriber cache, config: { memoryGb: 12 } }
+    - { id: db, kind: database, label: Alerts DB, config: { replicas: 2 } }
+    - { id: jobs, kind: message_queue, label: Delivery jobs }
+    - { id: worker, kind: task_worker, label: Push workers }
+    - { id: opens, kind: message_queue, label: Opened reports }
+    - { id: recorders, kind: task_worker, label: Open recorders }
+  edges:
+    - phone -> lb : http
+    - staff-pc -> lb : http
+    - lb -> api-1 : http
+    - lb -> api-2 : http
+    - api-1 -> cache : db
+    - api-2 -> cache : db
+    - api-1 -> db : db
+    - api-2 -> db : db
+    - api-1 -> jobs : http
+    - api-2 -> jobs : http
+    - jobs -> worker : http
+    - worker -> phone : web_push
+    - api-1 -> opens : http
+    - api-2 -> opens : http
+    - opens -> recorders : http
+    - recorders -> db : db
+    - worker -> db : db
+  placements:
+    publish-alert: api-1
+    preferences: api-1
+    fan-out: api-2
+    alert-opened: api-1
+expect:
+  fails: [nfr-write-throughput]

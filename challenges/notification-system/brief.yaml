@@ -106,3 +106,35 @@ reflection:
   - A worker crashes halfway through a batch. How do you avoid both lost and duplicate notifications?
   - How would you stop a mistaken faculty-wide alert once delivery has started?
   - Push providers rate-limit senders. Where in this design do you slow delivery down?
+
+twist:
+  title: Did they see it?
+  summary: >-
+    After the snow closure, staff couldn't tell whether students had seen the alert,
+    and some came in anyway. Read tracking is back in scope, as a count: each phone
+    reports when its student opens an alert, and staff see how many of the audience
+    have. Most students open a closure alert within minutes, so the reports arrive in a
+    flood, every one of them a write. The faculty adds $60 a month to the budget.
+  nfr:
+    maxMonthlyCostUsd: 360
+  outOfScope:
+    - SMS and email delivery
+    - which student opened what, beyond a count per alert
+    - scheduled alerts
+  functionalRequirements:
+    - id: alert-opened
+      text: A student's phone reports that they opened an alert, and staff see how many of its audience have.
+      feature:
+        name: Alert opened
+        description: Accept the phone's report and add it to the alert's count.
+        resources: { memoryGb: 0.5, vcpus: 0.5, storageGb: 0.5 }
+        targetRpm: 1200
+        computeMsPerRequest: 5
+        writeRpm: 1200
+  load:
+    features:
+      # Record one open: workers insert them 50 at a time and update the alert's count.
+      alert-opened: { writeShare: 1, dbMs: 6, batch: 50 }
+  reflection:
+    - A phone reports the same open twice because it lost signal before the answer came back. Does the count go up twice, and does it matter?
+    - Which key would you shard the opens by, and what happens if one faculty-wide alert gets most of them?
