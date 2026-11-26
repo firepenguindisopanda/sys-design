@@ -137,7 +137,14 @@ Probes, for one brief:
 
 ## Rule only
 
-- [ ] club-auction
+- [x] **club-auction**, "Tell me I've been outbid". New `outbid-alert` (60 rpm), rule
+  `outbid-push` (task_worker → client, Web Push). No budget change.
+  - Engine: good (twist) fails placement, throughput (unplaced) and the rule. twist-good passes:
+    31 ms, $263, the same as stage 1, since the change is two edges.
+  - twist-bad: sse-only (rule), push-from-api (the APIs reach phones by Web Push instead of SSE:
+    rule), push-backwards (rule, warns `topo-sse-dir-phone->judge`).
+  - Load page: twist-good and the bad designs look the same; good (twist) loses 1,143 requests
+    only because Outbid alert is unplaced. As expected for a rule-only twist.
 - [ ] course-link-checker
 - [ ] lecture-video-library
 

@@ -114,3 +114,37 @@ reflection:
   - The bid worker crashes after accepting a bid but before saving it. What does the bidder see, and how do you recover?
   - An auction closes at 20:00:00 and a bid arrives at 20:00:00.4. Who decides whether it counts, and by which clock?
   - Five hundred students watch the most popular item. What does each new bid cost your servers with SSE, and what would it cost with polling?
+
+twist:
+  title: Tell me I've been outbid
+  summary: >-
+    After the first night, students complained that they lost items they would have
+    paid more for: they had closed the app, someone outbid them, and they only found out
+    after the auction ended. The society wants a student told on their phone the moment
+    they're outbid, even with the app closed, so they can bid again before it ends.
+  functionalRequirements:
+    - id: outbid-alert
+      text: A student who has been outbid gets a notification on their phone, even with the app closed.
+      feature:
+        name: Outbid alert
+        description: Tell the previous highest bidder that a new bid has beaten theirs.
+        resources: { memoryGb: 0.5, vcpus: 0.5, storageGb: 0.5 }
+        targetRpm: 60
+        computeMsPerRequest: 5
+  rules:
+    - id: outbid-push
+      title: Outbid alerts sent as Web Push
+      type: edge
+      mode: required
+      from: task_worker
+      to: client
+      protocols: [web_push]
+      severity: fail
+      why: The bid worker knows the moment a bid is beaten; it sends a Web Push to the outbid student's phone, which arrives even with the app closed. SSE only reaches an app that's open.
+  load:
+    features:
+      # The outbid student's push address, by key.
+      outbid-alert: { writeShare: 0, dbMs: 2 }
+  reflection:
+    - Ten bids arrive for one item in the last minute. Should the student outbid nine times get nine notifications?
+    - A student turned notifications off for the app. How else could they find out in time?
