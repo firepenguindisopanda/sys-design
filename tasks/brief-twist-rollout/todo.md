@@ -145,7 +145,18 @@ Probes, for one brief:
     rule), push-backwards (rule, warns `topo-sse-dir-phone->judge`).
   - Load page: twist-good and the bad designs look the same; good (twist) loses 1,143 requests
     only because Outbid alert is unplaced. As expected for a rule-only twist.
-- [ ] course-link-checker
+- [x] **course-link-checker**, "Check it when I save it". New `page-saved` (60 rpm,
+  `backgroundWorkMs: 4000`), rule `saves-call-in` (external_api → compute or load balancer). No
+  budget change.
+  - Engine: good (twist) fails placement, throughput (unplaced) and the rule. twist-good passes
+    with one edge, learning-site → lb: 25 ms, $296.
+  - twist-bad: api-polls-site (latency 60 ms against 50, from the extra hop, and the rule),
+    webhook-to-worker (rule).
+  - Load page: no difference between twist-good and the bad designs. The page fetchers already
+    fall behind in stage 1 (375% busy, the queue empty only at 37:28), so in twist-good a saved
+    page waits about 12 minutes (p50 742 s) for its check. That's stage 1's calibration, not the
+    twist's; recorded. The first try had 300 saves a minute, more than half the morning's
+    requests, which was lowered to 60.
 - [ ] lecture-video-library
 
 ## Findings

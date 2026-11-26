@@ -108,3 +108,40 @@ reflection:
   - A linked website doesn't answer for 30 seconds. How long should a checker wait, and should it try again later before calling the link broken?
   - Fifty course pages link to the same website. How do you avoid sending it a burst of requests that looks like an attack?
   - A link was broken last night but works tonight. What should the lecturer's report show?
+
+twist:
+  title: Check it when I save it
+  summary: >-
+    Lecturers fix a page in the morning and only find out the next morning whether the
+    links on it work. The learning team wants a page checked as soon as it's saved. The
+    learning site can call another system whenever a page is saved, with the page's
+    address, so the checker no longer has to wait for the nightly run to find changed
+    pages. Checking one page's links takes a few seconds, and the learning site gives
+    up on a call that takes longer than one.
+  functionalRequirements:
+    - id: page-saved
+      text: When a lecturer saves a page, the learning site tells the checker, and that page's links are checked.
+      feature:
+        name: Page saved
+        description: Accept the learning site's call and queue the saved page for checking.
+        resources: { memoryGb: 0.5, vcpus: 0.5, storageGb: 0.5 }
+        targetRpm: 60
+        computeMsPerRequest: 10
+        backgroundWorkMs: 4000
+  rules:
+    - id: saves-call-in
+      title: The learning site calls the checker
+      type: edge
+      mode: required
+      from: external_api
+      to: [compute, load_balancer]
+      severity: fail
+      why: The learning site knows the moment a page is saved; it calls your API, which queues the page, instead of your system asking the site over and over what changed.
+  load:
+    features:
+      # Record the saved page and queue it: one insert. Checking its links is a wait on the
+      # linked websites (backgroundWorkMs, 4,000 ms).
+      page-saved: { writeShare: 1, dbMs: 4, slowWork: wait }
+  reflection:
+    - A lecturer saves the same page five times in a minute while editing it. How many checks should run?
+    - Anyone could call your API pretending to be the learning site. How does the checker know a call really came from it?
