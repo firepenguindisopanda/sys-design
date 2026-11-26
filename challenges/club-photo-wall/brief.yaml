@@ -116,3 +116,18 @@ reflection:
   - A phone loses signal halfway through an upload. What does the wall show, and how does the photo get finished or cleaned up?
   - The upload link lets anyone with it write to your storage. How long should it last, and what should it allow?
   - A photo is deleted after it was posted. How long can the CDN keep showing it, and what can you do about that?
+
+twist:
+  title: The wall on the big screen
+  summary: >-
+    At the societies' ball the wall was the hit of the night: the organisers put it on
+    the projector, and everyone at the event kept refreshing it on their phones to see
+    their own photos appear. Next term every society wants the same. The wall should
+    show each new photo the moment it's posted, on the big screen and on every phone
+    looking at it, without everyone refreshing. Left to refresh, each one asks every few
+    seconds.
+  features:
+    browse-wall: { pollingRpm: 6000 }
+  reflection:
+    - The projector's laptop loses the venue's wifi for a minute. How does the wall catch up with the photos posted meanwhile?
+    - Three hundred phones watch one society's wall. When a photo is posted, how does the news reach the instance each phone is connected to?

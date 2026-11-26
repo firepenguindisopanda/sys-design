@@ -52,7 +52,17 @@ Probes, for one brief:
 
 ## Polling → push
 
-- [ ] club-photo-wall
+- [x] **club-photo-wall**, "The wall on the big screen". Browse wall `pollingRpm: 6000` (400
+  phones and the projector, every 4 s). No rule, no budget change.
+  - Engine: good (twist) fails throughput (1,678 against 6,340). twist-good passes: 31 ms,
+    $281.
+  - twist-bad: more-instances (throughput, cost $379), push-backwards (throughput, warns the
+    four `topo-sse-dir-*`), push-wrong-instance (throughput: SSE from the instance without
+    Browse wall).
+  - Load page: good (twist) saturates both instances (112%) from the start and fails 5,963
+    requests (p95 4,984 ms). twist-good is as stage 1. With 3,200 the instances only reached
+    62% and nothing failed, so it was raised to 6,000. Four instances take it at 56%, but
+    fail the engine's throughput and cost.
 - [ ] lab-autograder
 - [ ] lab-monitor
 
