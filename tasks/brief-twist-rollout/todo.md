@@ -74,7 +74,19 @@ Probes, for one brief:
     polling note (67,200 extra requests); nothing fails. The scenario is 17,600 requests over
     an hour (about 290 a minute against the engine's 1,150), so no realistic polling rate
     saturates it. Recorded, not tuned, as decided for polling (SPEC-loadsim-polling.md).
-- [ ] lab-monitor
+- [x] **lab-monitor**, "Dashboards on the wall". View dashboard `pollingRpm: 4200` (about 70
+  wall screens and laptops, every second). No rule, no budget change.
+  - Engine: good (twist) fails throughput (2,576 against 5,720). twist-good passes: 25 ms,
+    $314.
+  - twist-bad: more-instances (throughput, cost $412), bigger-cache (throughput: 12 GB, the
+    most the budget allows, reaches 4,876), push-backwards (throughput, warns the two
+    `topo-sse-dir-*`).
+  - First tried at 1,800 (every 2 s): a 16 GB cache then passed throughput (5,796) and failed
+    only on cost, and about 13 GB would have passed the whole twist inside the budget. The
+    engine credits cache memory with throughput, so the polling rate has to be above what the
+    biggest affordable cache reaches. Raised to 4,200.
+  - Load page: busier only. good (twist) peaks at 55% on each instance against 6%, p95 72 ms
+    against 44; nothing fails. Recorded, not tuned.
 
 ## Files → a store behind a CDN
 

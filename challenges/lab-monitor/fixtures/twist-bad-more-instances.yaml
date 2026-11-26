@@ -1,0 +1,46 @@
+description: >-
+  Two more instances behind the load balancer to answer the reloads. Every screen still
+  asks every second, and four instances cost more than the budget.
+stage: twist
+design:
+  nodes:
+    - { id: lab-pc, kind: desktop, label: Lab machine }
+    - { id: laptop, kind: desktop, label: Technician laptop }
+    - { id: phone, kind: mobile, label: Technician phone }
+    - { id: lb, kind: load_balancer }
+    - { id: api-1, kind: paas, label: Monitor API 1 }
+    - { id: api-2, kind: paas, label: Monitor API 2 }
+    - { id: readings, kind: message_queue, label: Readings }
+    - { id: writers, kind: task_worker, label: Batch writers }
+    - { id: cache, kind: cache, label: Dashboard cache, config: { memoryGb: 2 } }
+    - { id: db, kind: database, label: Readings DB, config: { replicas: 2, shards: 4 } }
+    - { id: api-3, kind: paas, label: Monitor API 3 }
+    - { id: api-4, kind: paas, label: Monitor API 4 }
+  edges:
+    - lab-pc -> lb : http
+    - laptop -> lb : http
+    - lb -> api-1 : http
+    - lb -> api-2 : http
+    - api-1 -> readings : http
+    - api-2 -> readings : http
+    - readings -> writers : http
+    - writers -> db : db
+    - writers -> phone : web_push
+    - api-1 -> cache : db
+    - api-2 -> cache : db
+    - api-1 -> db : db
+    - api-2 -> db : db
+    - lb -> api-3 : http
+    - lb -> api-4 : http
+    - api-3 -> cache : db
+    - api-4 -> cache : db
+    - api-3 -> db : db
+    - api-4 -> db : db
+    - api-3 -> readings : http
+    - api-4 -> readings : http
+  placements:
+    report-metrics: api-1
+    view-dashboard: api-2
+    disk-alert: api-2
+expect:
+  fails: [nfr-throughput, nfr-cost]

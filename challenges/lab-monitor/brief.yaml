@@ -108,3 +108,17 @@ reflection:
   - Which key would you shard the readings by, and what happens to the dashboard if one lab is much busier than the others?
   - Readings older than a week are rarely viewed. How would you keep them cheaply, or drop the detail?
   - A machine stops reporting. How does your design notice, and should that be an alert too?
+
+twist:
+  title: Dashboards on the wall
+  summary: >-
+    The technicians liked the dashboard so much that every lab office now keeps it open
+    all day on a wall screen, and so do the technicians' laptops. Each one reloads the
+    lab's last hour every second to stay current. The technicians want the
+    readings to move on screen as they arrive, without every screen asking again and
+    again.
+  features:
+    view-dashboard: { pollingRpm: 4200 }
+  reflection:
+    - A wall screen has been connected all day. When a new reading arrives, what does the server send it, the whole hour or only what changed?
+    - The instance a wall screen is connected to restarts. What does the screen show, and how does it catch up?
