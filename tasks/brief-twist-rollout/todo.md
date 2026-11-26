@@ -102,7 +102,16 @@ Probes, for one brief:
   - Load page: no change. Files aren't simulated yet (loadsim-delivery), so twist-good and
     the bad designs look the same as stage 1. good (twist) loses 1,143 requests only because
     Share a file is unplaced. Recorded.
-- [ ] textbook-price-watch
+- [x] **textbook-price-watch**, "On every course page". Price history `fileRpm: 2400`. No
+  rule, no budget change; the `site-on-cdn` fallback isn't needed.
+  - Engine: good (twist) fails throughput (758 against 2,760): the functions can't serve the
+    files after all. twist-good passes: 23 ms, $144.
+  - twist-bad: bigger-cache (throughput: 5 GB, the most the budget allows, reaches 1,678),
+    storage-no-cdn (throughput: the functions still read every file from the store).
+  - Dropped: extra function apps. With no load balancer, nothing is placed on them, so they add
+    no throughput, fail availability (98.9%) and warn topo-lb. That's three lessons at once,
+    not one wrong way to adapt.
+  - Load page: no change, since files aren't simulated yet. Recorded.
 
 ## Writes → shards and batching
 

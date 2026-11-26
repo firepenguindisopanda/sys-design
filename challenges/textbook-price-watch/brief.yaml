@@ -113,3 +113,17 @@ reflection:
   - Two hundred students add the same textbook in one morning. How do you avoid checking its price two hundred times?
   - The bookstore's API is down for an hour. What do students see, and what happens to the checks?
   - A price drops and rises again within ten minutes. Should students who were told about the drop be told again?
+
+twist:
+  title: On every course page
+  summary: >-
+    The students' union liked the price watch and now links it from every course page
+    on the learning site, so most students meet it in a browser rather than the app.
+    The browser version is a small web site: its pages, scripts and every book's cover
+    image. In the first week of semester that means many more file requests than price
+    lookups. The budget stays the same.
+  features:
+    price-history: { fileRpm: 2400 }
+  reflection:
+    - The bookstore changes a book's cover image. How long can students keep seeing the old one, and does it matter?
+    - Cloud functions charge per call. What would serving the site's files from them cost in the first week, compared with a CDN?

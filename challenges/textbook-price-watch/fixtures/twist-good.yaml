@@ -1,0 +1,34 @@
+description: >-
+  The good design after the change. The site's pages, scripts and covers are static
+  files behind a CDN, which browsers load from; the functions only answer for prices.
+stage: twist
+design:
+  nodes:
+    - { id: phone, kind: mobile, label: Student phone }
+    - { id: laptop, kind: desktop, label: Student laptop }
+    - { id: fn, kind: functions, label: Watch API }
+    - { id: cache, kind: cache, label: Price cache, config: { memoryGb: 1 } }
+    - { id: db, kind: database, label: Prices DB, config: { replicas: 2 } }
+    - { id: checks, kind: message_queue, label: Price checks }
+    - { id: checkers, kind: task_worker, label: Price checkers }
+    - { id: store, kind: external_api, label: Online bookstore }
+    - { id: site, kind: static_hosting, label: Price watch site }
+    - { id: cdn, kind: cdn, label: Site CDN }
+  edges:
+    - phone -> fn : http
+    - laptop -> fn : http
+    - fn -> cache : db
+    - fn -> db : db
+    - fn -> checks : http
+    - checks -> checkers : http
+    - checkers -> store : http
+    - checkers -> db : db
+    - checkers -> phone : web_push
+    - laptop -> cdn : http
+    - phone -> cdn : http
+    - cdn -> site : http
+  placements:
+    add-watch: fn
+    price-history: fn
+expect:
+  pass: true

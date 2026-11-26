@@ -1,0 +1,32 @@
+description: >-
+  The site's files are put in object storage, and the functions read them from there for
+  each browser. With no CDN in front of the store, the functions still answer every file
+  request.
+stage: twist
+design:
+  nodes:
+    - { id: phone, kind: mobile, label: Student phone }
+    - { id: laptop, kind: desktop, label: Student laptop }
+    - { id: fn, kind: functions, label: Watch API }
+    - { id: cache, kind: cache, label: Price cache, config: { memoryGb: 1 } }
+    - { id: db, kind: database, label: Prices DB, config: { replicas: 2 } }
+    - { id: checks, kind: message_queue, label: Price checks }
+    - { id: checkers, kind: task_worker, label: Price checkers }
+    - { id: store, kind: external_api, label: Online bookstore }
+    - { id: files, kind: object_storage, label: Site files }
+  edges:
+    - phone -> fn : http
+    - laptop -> fn : http
+    - fn -> cache : db
+    - fn -> db : db
+    - fn -> checks : http
+    - checks -> checkers : http
+    - checkers -> store : http
+    - checkers -> db : db
+    - checkers -> phone : web_push
+    - fn -> files : http
+  placements:
+    add-watch: fn
+    price-history: fn
+expect:
+  fails: [nfr-throughput]
