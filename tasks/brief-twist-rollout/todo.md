@@ -167,6 +167,26 @@ Probes, for one brief:
     is unplaced. The service's minutes-long wait isn't on the load page, since `slowMs` for
     the upload is already the conversion's. As expected for a rule-only twist.
 
+## Final checks (2026-11-26)
+
+- [x] `npm test`: 2,711 passed, 32 skipped. `tsc --noEmit` and `npm run lint` are clean.
+- [x] `npm run test:browser`: 27 passed (3.7 min).
+- [x] One twist per mechanism, by hand in the dev server (Chrome DevTools). For each, I imported
+  good.yaml with its `challenge` key, ran it, took the change, ran again, then imported
+  twist-good and ran:
+  - **campus-food-guide** (slow work): the offer shows after a pass. Stage 2 fails latency
+    (1,531 ms), with the rule hidden behind a hint. twist-good shows "Stage 2 passed".
+  - **club-photo-wall** (polling): stage 2 fails throughput with the polling note (6,000
+    req/min). twist-good passes.
+  - **chat-app** (files): stage 2 fails placement and throughput with the files note. Load
+    history carries the Changed tag in the Requirements tab. twist-good passes.
+  - **shuttle-tracker** (writes): stage 2 fails throughput and Write capacity. twist-good
+    passes at 2,966 req/min.
+  - **club-auction** (rule only): stage 2 fails placement and throughput, plus "1 scenario
+    check not met yet". The first hint names "Outbid alerts sent as Web Push". twist-good
+    passes.
+  - Console: no errors, only React Flow's attribution warning.
+
 ## Findings
 
 1. **Slow work on a rare feature doesn't show on the load page.** p95 covers every request, so

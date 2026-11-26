@@ -4,6 +4,17 @@ Status: **approved** (2026-11-26) with every open question's recommendation: the
 rule-only twists stay, budgets rise by what the intended change costs, `textbook-price-watch`
 falls back to `site-on-cdn` if the functions serve the files anyway, and one merge at the end.
 
+**Built** (2026-11-26): all 14 twists on `feat/brief-twist-rollout`, one commit each. Numbers,
+deviations and findings are in [tasks/brief-twist-rollout/todo.md](tasks/brief-twist-rollout/todo.md).
+Deviations from the tables below:
+- the textbook price watch didn't need its fallback rule, because the functions can't serve
+  the files;
+- several polling and file rates were raised so that the biggest cache the budget allows
+  can't pass the twist;
+- the link checker's page saves were lowered from 300 to 60 a minute;
+- `twist-bad` names and counts differ where a planned one wasn't a single wrong way to
+  adapt.
+
 Module id `brief-twist-rollout`. Branch `feat/brief-twist-rollout`, from `main` (`23cf4ef`).
 It follows [SPEC-brief-twist.md](SPEC-brief-twist.md), which built the twist and two pilots
 (`link-shortener`, `course-registration`), and the load page's polling

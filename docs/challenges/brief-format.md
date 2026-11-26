@@ -439,6 +439,22 @@ it fails the engine. For `course-registration`, a design that adds Enrolment res
 without pushing it saturates both API instances and fails 7,082 requests, while
 `twist-good` serves them all.
 
+Things the 16 twists taught (`tasks/brief-twist-rollout/todo.md` has the numbers):
+
+- **Try the cheap way out first.** The engine credits a cache's memory with throughput. So a
+  polling or file twist has to ask for more than the biggest cache the budget allows can
+  serve, or a bigger cache passes it. Write that cache as a `twist-bad` fixture to prove it.
+- **Raise the budget only by what the change costs.** If `twist-good` fits the brief's
+  budget, leave it. Otherwise raise it a little above `twist-good`, and say so in the
+  summary. Then the cost check still catches the design that adds instances instead.
+- **A queue takes every write on its instance.** On the load page, every write from an
+  instance with a queue goes on that queue, so the twist's workers also do stage 1's
+  writes. Size their concurrency with the load probe.
+- **Not every twist shows on the load page.** The load page doesn't simulate files yet or
+  limit writes per shard. Slow work on a rare feature doesn't move p95. Polling only
+  saturates a scenario as busy as the engine's targets. Record what the load page shows;
+  don't tune the twist to make it show more.
+
 ### expect
 
 - `pass: true` means no engine check and no rule may have status `fail`. Warnings are
