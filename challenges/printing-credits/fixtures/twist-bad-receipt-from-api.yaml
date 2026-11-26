@@ -1,0 +1,36 @@
+description: >-
+  The webhook makes the receipt and emails it itself before answering the provider. The
+  provider waits two and a half seconds, gives up after one, and sends the confirmation
+  again.
+stage: twist
+design:
+  nodes:
+    - { id: phone, kind: mobile, label: Student phone }
+    - { id: laptop, kind: desktop, label: Student laptop }
+    - { id: lb, kind: load_balancer }
+    - { id: api-1, kind: paas, label: Credits API 1 }
+    - { id: api-2, kind: paas, label: Credits API 2 }
+    - { id: provider, kind: external_api, label: Payment provider }
+    - { id: cache, kind: cache, label: Balance cache, config: { memoryGb: 1 } }
+    - { id: db, kind: database, label: Ledger DB, config: { replicas: 2 } }
+    - { id: email, kind: external_api, label: Email service }
+  edges:
+    - phone -> lb : http
+    - laptop -> lb : http
+    - lb -> api-1 : http
+    - lb -> api-2 : http
+    - api-1 -> provider : http
+    - api-2 -> provider : http
+    - provider -> lb : http
+    - api-1 -> cache : db
+    - api-2 -> cache : db
+    - api-1 -> db : db
+    - api-2 -> db : db
+    - api-1 -> email : http
+    - api-2 -> email : http
+  placements:
+    start-payment: api-1
+    payment-confirmed: api-2
+    view-balance: api-2
+expect:
+  fails: [nfr-latency, receipts-from-worker]

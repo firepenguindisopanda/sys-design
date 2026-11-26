@@ -115,3 +115,40 @@ reflection:
   - The student pays on the provider's own page, not yours. Why does that keep card numbers off your servers, and what does your system still have to store?
   - The provider retries a webhook when your server doesn't answer in time, so the same confirmation can arrive twice. How do you make sure the credits are added only once?
   - Anyone can send a request to your webhook address. How does your server check that a confirmation really came from the provider?
+
+twist:
+  title: A receipt for every top-up
+  summary: >-
+    The finance office now needs a receipt for every top-up: a PDF with the student's
+    name, the amount and the payment reference, emailed to the student once the
+    provider has confirmed the payment. Making the PDF and handing it to the email
+    service takes about two and a half seconds. The payment provider waits only a
+    second for your server to answer its confirmation; after that it assumes the call
+    failed and sends the same confirmation again. The finance office adds $20 a month
+    to the budget for the receipts.
+  nfr:
+    maxMonthlyCostUsd: 260
+  outOfScope:
+    - refunds
+    - the print queue and the printers themselves
+    - campus ID cards
+    - drawing the provider's hosted payment page
+    - changing the receipt's layout
+  features:
+    payment-confirmed: { backgroundWorkMs: 2500 }
+  rules:
+    - id: receipts-from-worker
+      title: Workers send the receipts
+      type: edge
+      mode: required
+      from: task_worker
+      to: external_api
+      severity: fail
+      why: Making and emailing a receipt takes seconds; the webhook records the payment and queues the receipt, and a worker sends it, so the provider gets its answer in time.
+  load:
+    features:
+      # Making the PDF is a little CPU; most of the time is the email service's answer.
+      payment-confirmed: { slowWork: wait }
+  reflection:
+    - The provider sends the same confirmation twice. How do you make sure the student gets one receipt, not two?
+    - The email service is down for an hour. Are the credits still added, and what happens to the receipts?

@@ -31,8 +31,24 @@ Probes, for one brief:
     good (twist) loses the same 389 as unplaced. twist-good serves everything.
   - The indexers need concurrency 12. With 4 they sat at 163% busy, because every write
     from an instance with a queue goes on that queue (finding 2), Ask a question's included.
-- [ ] file-storage
-- [ ] printing-credits
+- [x] **file-storage**, "Similarity check on every submission". Upload submission
+  `backgroundWorkMs: 5000`, rule `similarity-from-worker`, budget $300 → $340.
+  - Engine: good (twist) fails latency (5,043 ms against 90) and the rule. twist-good passes:
+    43 ms, $327.
+  - twist-bad: more-instances (latency, cost $350, rule), api-calls-service (latency, rule),
+    queue-wrong-instance (latency: the queue is on the instance without the upload).
+  - Load page: good (twist) loses 2,400 uploads (11.8%) to the 5 s give-up. twist-good serves
+    everything; with 16 similarity workers the queue peaks at 97 jobs near the deadline and is
+    empty 30 s after the window (p95 27 s for a report). With 4 workers, 578 were still
+    waiting at the end; 20 keeps the queue empty but costs $339.
+- [x] **printing-credits**, "A receipt for every top-up". Confirm payment
+  `backgroundWorkMs: 2500`, rule `receipts-from-worker`, budget $240 → $260.
+  - Engine: good (twist) fails latency (2,566 ms against 140) and the rule. twist-good passes:
+    66 ms, $245.
+  - twist-bad: bigger-server (latency, cost $266, rule), receipt-from-api (latency, rule),
+    queue-no-worker (latency, rule, warns topo-queue).
+  - Load page: good (twist) serves everything, but p95 rises from 470 ms to 2,571 ms.
+    twist-good is back to 470 ms; 8 receipt workers peak at 63%.
 
 ## Polling → push
 
